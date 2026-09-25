@@ -1,0 +1,12 @@
+.vercel/
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.pfx
+*.zip
+*.doc
+*.docx
+*.pdf
+node_modules/

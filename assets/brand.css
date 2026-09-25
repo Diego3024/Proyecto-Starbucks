@@ -1,0 +1,29 @@
+/* Adaptación local del prototipo: identidad visual para cabecera y pie. */
+a[aria-label="Starbucks Perú, inicio"] {
+  display: inline-block !important;
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #fff url('/assets/starbucks-logo.png') center 44% / 115% 115% no-repeat;
+  color: transparent !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  vertical-align: middle;
+}
+
+a[aria-label="Starbucks Perú, inicio"] sup {
+  display: none !important;
+}
+
+footer a[aria-label="Starbucks Perú, inicio"] {
+  width: 70px;
+  height: 70px;
+  flex-basis: 70px;
+}
+
+/* El sello de la plataforma original no pertenece a esta copia local. */
+#lovable-badge {
+  display: none !important;
+}
