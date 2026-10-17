@@ -88,3 +88,7 @@ Fuentes del flujo: [Yape con Orders](https://www.mercadopago.com.pe/developers/e
 5. Si cambia la dirección temporal del puente, actualizar `DOLIBARR_BRIDGE_URL` y volver a desplegar. `scripts/project.sh stop` también detiene este puente y su túnel.
 
 En Hobby, un commit de un colaborador en un repositorio privado puede quedar bloqueado por Vercel. La cuenta propietaria reconocida por Vercel debe realizar el commit/despliegue según las reglas del servicio; no requiere cambiar el proyecto a Pro si se publica desde esa cuenta. No falsear autores ni reescribir el historial para evitar ese control. Los despliegues automáticos desde otra identidad pueden seguir bloqueados.
+
+### Actualizar la publicación
+
+La cuenta propietaria del proyecto debe publicar el commit en `main`. Antes de compartir el enlace, verificar que Vercel muestre **Ready** y que `/api/dolibarr/catalog` responda conectado. Un push a GitHub no garantiza que el despliegue haya terminado.
