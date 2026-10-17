@@ -75,3 +75,16 @@ python3 tests/bridge_integration.py
 El último comando usa `.env.local`, crea un único pedido técnico multítem, verifica precios del ERP, reservas, reintentos y rechazo de autorizaciones inválidas; cancela su reserva al terminar. No llama a Mercado Pago con un token válido ni genera un pago. El borrador permanece identificado como verificación técnica, sin factura ni salida de stock. Las pruebas con fixtures de producción solo evalúan validadores; no se publican endpoints de aprobación simulada.
 
 Fuentes del flujo: [Yape con Orders](https://www.mercadopago.com.pe/developers/es/docs/checkout-api-orders/payment-integration/websites/yape?scope=prod), [notificaciones de Orders](https://www.mercadopago.com.pe/developers/es/docs/checkout-api-orders/notifications?scope=prod).
+
+
+## Vercel funcional (plan Hobby)
+
+`vercel.json` selecciona TanStack Start y `vite.config.ts` genera Vercel Functions al detectar `VERCEL=1`; en local sigue generando el servidor Node. No configure `.` como Output Directory ni publique únicamente `dist`.
+
+1. Mantener Framework Preset **TanStack Start**, Node **24.x**, `npm ci` y `npm run build`. Quitar la sobreescritura de Output Directory.
+2. Solo en **Production**, guardar `DOLIBARR_BRIDGE_URL=https://TUNEL-ACTUAL/dolibarr/custom/demomercadopago/storefront.php` y `DOLIBARR_BRIDGE_KEY` como secreto. No usar el prefijo `VITE_`. No habilitar producción real en previews ajenas.
+3. En la laptop: `scripts/project.sh bridge`. Esto enciende el túnel restringido y la conciliación web; Apache y MariaDB deben estar activos. La URL aparece en `runtime/dolibarr-tunnel.log`. Solo expone `storefront.php` autenticado y `webhook.php` firmado; el panel Dolibarr devuelve 404.
+4. Desplegar la web. Comprobar `/api/dolibarr/catalog`, un pedido sin cobrar y su cancelación, y que el catálogo se cierre al apagar el puente. Cambiar el webhook productivo de Mercado Pago a `https://DOMINIO-VERCEL/api/mercadopago/webhook` después de verificarlo.
+5. Si cambia la dirección temporal del puente, actualizar `DOLIBARR_BRIDGE_URL` y volver a desplegar. `scripts/project.sh stop` también detiene este puente y su túnel.
+
+En Hobby, un commit de un colaborador en un repositorio privado puede quedar bloqueado por Vercel. La cuenta propietaria reconocida por Vercel debe realizar el commit/despliegue según las reglas del servicio; no requiere cambiar el proyecto a Pro si se publica desde esa cuenta. No falsear autores ni reescribir el historial para evitar ese control. Los despliegues automáticos desde otra identidad pueden seguir bloqueados.

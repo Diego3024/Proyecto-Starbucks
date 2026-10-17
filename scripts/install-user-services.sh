@@ -37,5 +37,25 @@ ExecStart=$(command -v cloudflared) tunnel --no-autoupdate --url http://127.0.0.
 Restart=on-failure
 RestartSec=5
 EOF
+cat > "$HOME/.config/systemd/user/starbucks-dolibarr-bridge.service" <<EOF
+[Unit]
+Description=Puente restringido de Dolibarr para tienda Vercel
+[Service]
+WorkingDirectory=$project_dir
+ExecStart=/usr/bin/python3 $project_dir/scripts/bridge-proxy.py
+Restart=on-failure
+RestartSec=3
+EOF
+cat > "$HOME/.config/systemd/user/starbucks-dolibarr-tunnel.service" <<EOF
+[Unit]
+Description=Tunnel restringido hacia puente Dolibarr
+Requires=starbucks-dolibarr-bridge.service
+After=starbucks-dolibarr-bridge.service
+[Service]
+WorkingDirectory=$project_dir
+ExecStart=$(command -v cloudflared) tunnel --no-autoupdate --url http://127.0.0.1:8092 --logfile $project_dir/runtime/dolibarr-tunnel.log
+Restart=on-failure
+RestartSec=5
+EOF
 systemctl --user daemon-reload
-printf '%s\n' 'Servicios preparados. Use scripts/project.sh start y scripts/project.sh tunnel.'
+printf '%s\n' 'Servicios preparados. Use scripts/project.sh start, tunnel o bridge (para Vercel).'
