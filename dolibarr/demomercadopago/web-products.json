@@ -1,0 +1,14 @@
+[
+  {"ref":"WEB-CAFE-RESERVA","label":"Café Reserva del Valle","price":72},
+  {"ref":"WEB-FRAPPUCCINO","label":"Caramel Frappuccino","price":19.9},
+  {"ref":"WEB-TE-VERDE","label":"Té Verde Helado","price":14.9},
+  {"ref":"WEB-MUFFIN","label":"Muffin de Arándanos","price":10.9},
+  {"ref":"WEB-CROISSANT","label":"Croissant de Mantequilla","price":9.9},
+  {"ref":"WEB-SANDWICH","label":"Sándwich de Pollo y Queso","price":18.9},
+  {"ref":"WEB-PACK-CAPPUCCINO","label":"Pack Cappuccino y Muffin","price":24.9},
+  {"ref":"WEB-PACK-LATTE","label":"Pack Latte y Croissant","price":23.9},
+  {"ref":"WEB-PACK-FRAPPUCCINO","label":"Pack Frappuccino y Brownie","price":29.9},
+  {"ref":"WEB-OFERTA-CAPPUCCINO","label":"Oferta Pack Cappuccino y Muffin","price":19.92},
+  {"ref":"WEB-OFERTA-LATTE","label":"Oferta Pack Latte y Croissant","price":16.73},
+  {"ref":"WEB-OFERTA-FRAPPUCCINO","label":"Oferta Pack Frappuccino y Brownie","price":23.92}
+]

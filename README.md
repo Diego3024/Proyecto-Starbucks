@@ -1,0 +1,77 @@
+# Starbucks · Tienda web conectada a Dolibarr
+
+Proyecto académico. La página utiliza la versión `01b24df` de [starbucks-green-glow](https://github.com/Gabriel872336/starbucks-green-glow), incorporada al historial de [Proyecto-Starbucks](https://github.com/Diego3024/Proyecto-Starbucks). El prototipo estático anterior queda en `legacy/` y en el historial Git.
+
+## Qué funciona
+
+- Catálogo con **precios incluyendo impuestos y stock disponible del almacén Dolibarr**. Las referencias, no los IDs numéricos de la web, identifican cada producto.
+- Carrito de varios productos; el servidor vuelve a calcular todo con los precios del ERP. Si Dolibarr está apagado, se bloquean las compras.
+- Pedido nativo, cliente y reserva de existencias durante 15 minutos. La reserva reduce disponibilidad; el stock físico se descuenta tras el pago aprobado.
+- Yape con **Mercado Pago de producción** usando las credenciales ya guardadas en Dolibarr. Se ingresa celular y código de Aprobar compras. La web no solicita tarjeta ni guarda el código de Yape.
+- Verificación de destinatario, referencia, PEN, importe total e importe efectivamente pagado. Un pago parcial o rechazado no confirma la compra.
+- Al aprobarse: salida de cada producto, factura interna pagada, registro bancario en `MP-LIVE`, cierre del pedido y PDF. Se confirman juntos dentro de una transacción local. Los reintentos y notificaciones repetidas no vuelven a descontar.
+- Consulta del estado y conciliación cada 15 segundos para recuperar respuestas perdidas. Un intento incierto no habilita otro cobro.
+- Comprobante del navegador generado desde el detalle confirmado del servidor. Dolibarr conserva su propio PDF para la cola de correo SMTP existente. Una falla de correo no revierte ni repite el pago.
+
+Las membresías siguen siendo propuestas académicas sin cobro. Los nuevos productos físicos se crean con stock **cero**, sin alterar los precios o existencias de los ya registrados. Los packs están modelados como productos terminados independientes; no consumen recetas o componentes automáticamente.
+
+## Arrancar en la laptop
+
+Requiere Node 24 (o >=22.12), PHP/Dolibarr y MariaDB activos.
+
+```bash
+nvm use
+npm ci
+npm run build
+```
+
+1. Empaquetar el módulo: `python3 scripts/package-dolibarr.py`.
+2. En Dolibarr: Configuración → Módulos → Instalar módulo externo. Cargar `artifacts/module_demomercadopago-1.4.0.zip`. Se actualiza `demomercadopago`; las credenciales de Mercado Pago permanecen en la base de datos.
+3. Abrir `/dolibarr/custom/demomercadopago/storefront-setup.php` como administrador y preparar la conexión. Usa almacén 1 (`ALM-PIL-LIM`) y el administrador configurador como operador. Las instalaciones con otra entidad/almacén requieren ajustar esa selección antes de habilitarla.
+4. Descargar la configuración privada y guardarla como `.env.local` junto a `package.json`. Ese archivo se excluye de Git. No se necesitan Client Secret ni nuevas credenciales Mercado Pago en la web.
+5. Arrancar con `npm start`; abrir `http://localhost:3000`.
+
+Para procesos que se puedan apagar/encender:
+
+```bash
+scripts/install-user-services.sh /ruta/privada/worker-auth.json
+scripts/project.sh start
+scripts/project.sh tunnel
+scripts/project.sh stop
+```
+
+El archivo privado `worker-auth.json` y `lib/worker-key.php` pertenecen al worker local; nunca se incluyen en Git. El instalador de Dolibarr reemplaza la carpeta del módulo: al actualizar, empaquete también la clave existente mediante `python3 scripts/package-dolibarr.py --worker-key-file /ruta/privada/worker-key.php`. Ese ZIP contiene una credencial, queda en `artifacts/` (excluido de Git) y es solo para instalación local; no lo publique. El ZIP sin esa opción requiere restaurar la clave del worker antes de arrancar la conciliación. Los servicios no se habilitan para arrancar automáticamente al iniciar sesión. La orden `stop` detiene web, conciliación web y su túnel. Apache/MariaDB conservan su administración habitual del sistema.
+
+## Local y túnel
+
+El navegador llama rutas relativas `/api/dolibarr/*`. El servidor web de la laptop llama al PHP por `127.0.0.1`; así funciona igual al entrar por localhost o por el dominio del túnel. La clave privada y el Access Token no se entregan al navegador. El servicio del túnel expone la tienda, no el panel de administración Dolibarr.
+
+La dirección temporal aparece en `runtime/tunnel.log`. Al reiniciarlo puede cambiar. Para notificaciones push, configurar en Mercado Pago → Webhooks → Modo productivo → Orden (Mercado Pago):
+
+```
+https://DOMINIO-ACTUAL/api/mercadopago/webhook
+```
+
+Se reutiliza la clave de firma ya guardada en Dolibarr. La ruta comprueba la firma y encola el aviso; el worker recupera la order desde la API para verificarla. La respuesta síncrona de Yape y las consultas periódicas permiten conciliar aunque el webhook esté temporalmente desconectado. Para una web alojada en otro servidor, `DOLIBARR_BRIDGE_URL` debe apuntar al PHP por un túnel HTTPS de Dolibarr activo, con la misma clave privada en las variables del servidor remoto.
+
+## Prueba real
+
+1. Revisar stock y límites en Dolibarr. Se conserva el límite anterior de esta cuenta (S/ 20 al conectar); no se amplía automáticamente.
+2. Agregar un producto con existencias (para una prueba pequeña: dos unidades de `PRUEBA-YAPE-1SOL`, total S/ 2).
+3. Preparar pedido, revisar el monto confirmado y autorizar desde la cuenta Yape del comprador.
+4. Verificar el estado pagado, la factura, el movimiento de stock y la actividad de Mercado Pago. La cifra del cobro es bruta; el saldo neto puede incluir comisiones.
+5. Revisar recepción del correo. Se usa el SMTP de Dolibarr; su entrega debe comprobarse con la compra real.
+
+El comprobante es interno académico, sin validez tributaria y sin emisión SUNAT. Los datos de cuenta de la web siguen siendo un perfil del prototipo en el navegador, no un sistema de identidad verificada. El historial local solo conserva compras confirmadas por el servidor; para abrir un comprobante vuelve a consultarse Dolibarr.
+
+## Verificaciones sin cobrar
+
+```bash
+npm run typecheck
+npm run test:payments
+python3 tests/bridge_integration.py
+```
+
+El último comando usa `.env.local`, crea un único pedido técnico multítem, verifica precios del ERP, reservas, reintentos y rechazo de autorizaciones inválidas; cancela su reserva al terminar. No llama a Mercado Pago con un token válido ni genera un pago. El borrador permanece identificado como verificación técnica, sin factura ni salida de stock. Las pruebas con fixtures de producción solo evalúan validadores; no se publican endpoints de aprobación simulada.
+
+Fuentes del flujo: [Yape con Orders](https://www.mercadopago.com.pe/developers/es/docs/checkout-api-orders/payment-integration/websites/yape?scope=prod), [notificaciones de Orders](https://www.mercadopago.com.pe/developers/es/docs/checkout-api-orders/notifications?scope=prod).
