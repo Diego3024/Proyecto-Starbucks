@@ -2,5 +2,18 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "tanstack-start",
   "buildCommand": "npm run build",
-  "installCommand": "npm ci"
+  "installCommand": "npm ci",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "proyecto-starbucks-1wo2.vercel.app"
+        }
+      ],
+      "destination": "https://proyecto-starbucks.vercel.app/:path*",
+      "permanent": false
+    }
+  ]
 }
