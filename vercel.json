@@ -5,6 +5,17 @@
   "installCommand": "npm ci",
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "proyecto-starbucks-1wo2.vercel.app"
+        }
+      ],
+      "destination": "https://proyecto-starbucks.vercel.app/",
+      "permanent": false
+    },
+    {
       "source": "/:path*",
       "has": [
         {
