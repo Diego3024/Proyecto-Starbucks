@@ -2,6 +2,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { convertToModelMessages, safeValidateUIMessages, streamText, type UIMessage } from "ai";
 import { z } from "zod";
+import { authorizedBaristaRelay, relayBaristaChat } from "./barista-relay.server";
 
 import {
   createLovableAiGatewayRunIdFetch,
@@ -47,13 +48,21 @@ function safeErrorMessage(error: unknown) {
 export async function handleBaristaChat(request: Request) {
   const geminiApiKey = process.env["GEMINI_API_KEY"];
   const lovableApiKey = process.env["LOVABLE_API_KEY"];
-  if (!geminiApiKey && !lovableApiKey) {
+  const isRelay = request.headers.get("X-Starbucks-Barista-Relay") === "1";
+  if (isRelay && !authorizedBaristaRelay(request))
+    return Response.json({ message: "Acceso no autorizado." }, { status: 403 });
+  const canRelay = !isRelay && Boolean(process.env["DOLIBARR_BRIDGE_URL"] && process.env["DOLIBARR_BRIDGE_KEY"]);
+  if (isRelay && !geminiApiKey)
+    return Response.json({ message: "El asistente local no está configurado." }, { status: 503 });
+  if (!geminiApiKey && !lovableApiKey && !canRelay) {
     return Response.json({ message: "El asistente no está configurado." }, { status: 401 });
   }
 
   let payload: unknown;
   try {
-    payload = await request.json();
+    const raw = await request.text();
+    if (raw.length > 65536) return new Response(null, { status: 413 });
+    payload = JSON.parse(raw);
   } catch {
     return Response.json({ message: "La solicitud no es válida." }, { status: 400 });
   }
@@ -65,6 +74,8 @@ export async function handleBaristaChat(request: Request) {
   const validated = await safeValidateUIMessages({ messages: parsed.data.messages as UIMessage[] });
   if (!validated.success)
     return Response.json({ message: "El historial del chat no es válido." }, { status: 400 });
+
+  if (!geminiApiKey && canRelay) return relayBaristaChat(request, parsed.data);
 
   const useGemini = Boolean(geminiApiKey);
   let lovableRunIdFetch: ReturnType<typeof createLovableAiGatewayRunIdFetch> | undefined;
@@ -100,7 +111,8 @@ export async function handleBaristaChat(request: Request) {
     model,
     system: systemPrompt(liveCatalog),
     messages: await convertToModelMessages(validated.data),
-    abortSignal: request.signal,
+    abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]),
+    maxRetries: 0,
     ...(!useGemini && {
       providerOptions: {
         openai: {

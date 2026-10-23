@@ -1,14 +1,404 @@
 [
-  {"ref":"WEB-CAFE-RESERVA","label":"Café Reserva del Valle","price":72},
-  {"ref":"WEB-FRAPPUCCINO","label":"Caramel Frappuccino","price":19.9},
-  {"ref":"WEB-TE-VERDE","label":"Té Verde Helado","price":14.9},
-  {"ref":"WEB-MUFFIN","label":"Muffin de Arándanos","price":10.9},
-  {"ref":"WEB-CROISSANT","label":"Croissant de Mantequilla","price":9.9},
-  {"ref":"WEB-SANDWICH","label":"Sándwich de Pollo y Queso","price":18.9},
-  {"ref":"WEB-PACK-CAPPUCCINO","label":"Pack Cappuccino y Muffin","price":24.9},
-  {"ref":"WEB-PACK-LATTE","label":"Pack Latte y Croissant","price":23.9},
-  {"ref":"WEB-PACK-FRAPPUCCINO","label":"Pack Frappuccino y Brownie","price":29.9},
-  {"ref":"WEB-OFERTA-CAPPUCCINO","label":"Oferta Pack Cappuccino y Muffin","price":19.92},
-  {"ref":"WEB-OFERTA-LATTE","label":"Oferta Pack Latte y Croissant","price":16.73},
-  {"ref":"WEB-OFERTA-FRAPPUCCINO","label":"Oferta Pack Frappuccino y Brownie","price":23.92}
+  {
+    "ref": "BEB-CAPPUCCINO",
+    "label": "Cappuccino - demostración",
+    "price": 16.4,
+    "category": "Catálogo original del prototipo",
+    "source_type": "prototipo_academico",
+    "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."
+  },
+  {
+    "ref": "BEB-ESPRESSO",
+    "label": "Espresso - demostración",
+    "price": 10.5,
+    "category": "Catálogo original del prototipo",
+    "source_type": "prototipo_academico",
+    "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."
+  },
+  {
+    "ref": "MER-COL-PERU",
+    "label": "Colección Perú - concepto",
+    "price": 141.48,
+    "category": "Catálogo original del prototipo",
+    "source_type": "prototipo_academico",
+    "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."
+  },
+  {
+    "ref": "MER-GREEN-01",
+    "label": "Vaso térmico Green - concepto",
+    "price": 47.08,
+    "category": "Catálogo original del prototipo",
+    "source_type": "prototipo_academico",
+    "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."
+  },
+  {
+    "ref": "MER-KIT-REUTIL",
+    "label": "Kit reutilizable - concepto",
+    "price": 106.08,
+    "category": "Catálogo original del prototipo",
+    "source_type": "prototipo_academico",
+    "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."
+  },
+  {
+    "ref": "MER-PIN-GREEN",
+    "label": "Pines colección Green - concepto",
+    "price": 17.58,
+    "category": "Catálogo original del prototipo",
+    "source_type": "prototipo_academico",
+    "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."
+  },
+  {
+    "ref": "MER-PIN-SIREN",
+    "label": "Pines Siren de Lujo - concepto",
+    "price": 35.28,
+    "category": "Catálogo original del prototipo",
+    "source_type": "prototipo_academico",
+    "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."
+  },
+  {
+    "ref": "MER-SIREN-01",
+    "label": "Vaso térmico Siren - concepto",
+    "price": 94.28,
+    "category": "Catálogo original del prototipo",
+    "source_type": "prototipo_academico",
+    "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."
+  },
+  {
+    "ref": "PRUEBA-YAPE-1SOL",
+    "label": "Producto de prueba Yape - S/ 1.00",
+    "price": 1,
+    "category": "Catálogo original del prototipo",
+    "source_type": "prototipo_academico",
+    "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."
+  },
+  {
+    "ref": "WEB-CAFE-RESERVA",
+    "label": "Café Reserva del Valle",
+    "price": 72
+  },
+  {
+    "ref": "WEB-FRAPPUCCINO",
+    "label": "Caramel Frappuccino",
+    "price": 19.9
+  },
+  {
+    "ref": "WEB-TE-VERDE",
+    "label": "Té Verde Helado",
+    "price": 14.9
+  },
+  {
+    "ref": "WEB-MUFFIN",
+    "label": "Muffin de Arándanos",
+    "price": 10.9
+  },
+  {
+    "ref": "WEB-CROISSANT",
+    "label": "Croissant de Mantequilla",
+    "price": 9.9
+  },
+  {
+    "ref": "WEB-SANDWICH",
+    "label": "Sándwich de Pollo y Queso",
+    "price": 18.9
+  },
+  {
+    "ref": "WEB-PACK-CAPPUCCINO",
+    "label": "Pack Cappuccino y Muffin",
+    "price": 24.9
+  },
+  {
+    "ref": "WEB-PACK-LATTE",
+    "label": "Pack Latte y Croissant",
+    "price": 23.9
+  },
+  {
+    "ref": "WEB-PACK-FRAPPUCCINO",
+    "label": "Pack Frappuccino y Brownie",
+    "price": 29.9
+  },
+  {
+    "ref": "WEB-OFERTA-CAPPUCCINO",
+    "label": "Oferta Pack Cappuccino y Muffin",
+    "price": 19.92
+  },
+  {
+    "ref": "WEB-OFERTA-LATTE",
+    "label": "Oferta Pack Latte y Croissant",
+    "price": 16.73
+  },
+  {
+    "ref": "WEB-OFERTA-FRAPPUCCINO",
+    "label": "Oferta Pack Frappuccino y Brownie",
+    "price": 23.92
+  },
+  {
+    "ref": "SB-HOT-BW-MOCHA",
+    "label": "Black & White Mocha",
+    "price": 15.5,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-FLAT-WHITE",
+    "label": "Flat White",
+    "price": 15,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-LATTE",
+    "label": "Latte",
+    "price": 13,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-LATTE-MACCHIATO",
+    "label": "Latte Macchiato",
+    "price": 15,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-MOCHA",
+    "label": "Mocha Café",
+    "price": 15.5,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-VAINILLA-LATTE",
+    "label": "Vainilla Latte",
+    "price": 14.5,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-CARAMEL-MACCHIATO",
+    "label": "Caramel Macchiato",
+    "price": 15.5,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-MOCHA-BLANCO",
+    "label": "Mocha Blanco Café",
+    "price": 15.5,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-SKINNY-VAINILLA",
+    "label": "Skinny Vainilla Latte",
+    "price": 14.5,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-ALGARROBINA-LATTE",
+    "label": "Algarrobina Latte",
+    "price": 16,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-AMERICANO",
+    "label": "Americano",
+    "price": 11,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-PUMPKIN-LATTE",
+    "label": "Pumpkin Spice Latte",
+    "price": 16,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-HOT-PECAN-LATTE",
+    "label": "Pecan Crunch Latte",
+    "price": 16,
+    "category": "Café caliente",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-caliente",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-COLD-COLD-BREW",
+    "label": "Black Cold Brew",
+    "price": 11.5,
+    "category": "Café frío",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-frio",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-COLD-AMERICANO",
+    "label": "Americano Helado",
+    "price": 11,
+    "category": "Café frío",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-frio",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-COLD-LATTE",
+    "label": "Latte Helado",
+    "price": 13,
+    "category": "Café frío",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-frio",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-COLD-VAINILLA-LATTE",
+    "label": "Vainilla Latte Helado",
+    "price": 14.5,
+    "category": "Café frío",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-frio",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-COLD-MOCHA-BLANCO",
+    "label": "Mocha Blanco Café Helado",
+    "price": 15.5,
+    "category": "Café frío",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-frio",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-COLD-CARAMEL-MACCHIATO",
+    "label": "Caramel Macchiato Helado",
+    "price": 15.5,
+    "category": "Café frío",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-frio",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-COLD-MOCHA",
+    "label": "Mocha Café Helado",
+    "price": 15.5,
+    "category": "Café frío",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-frio",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-COLD-SKINNY-VAINILLA",
+    "label": "Skinny Vainilla Latte Helado",
+    "price": 14.5,
+    "category": "Café frío",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-frio",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-COLD-PUMPKIN-LATTE",
+    "label": "Pumpkin Spice Latte Helado",
+    "price": 16,
+    "category": "Café frío",
+    "source": "https://www.starbucks.pe/menu/bebidas/cafe-frio",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-FOOD-GALLETA-AVELLANAS",
+    "label": "Galleta Rellena de Crema de Avellanas",
+    "price": 11,
+    "category": "Pastries",
+    "source": "https://www.starbucks.pe/menu/alimentos/pastries",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-FOOD-MUFFIN-NARANJA",
+    "label": "Muffin de Naranja & Chocochips",
+    "price": 10.5,
+    "category": "Pastries",
+    "source": "https://www.starbucks.pe/menu/alimentos/pastries",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-FOOD-KEKE-ZANAHORIA",
+    "label": "Keke de Zanahoria",
+    "price": 10.5,
+    "category": "Pastries",
+    "source": "https://www.starbucks.pe/menu/alimentos/pastries",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-FOOD-GALLETA-AVENA",
+    "label": "Galleta de Avena & Cranberry",
+    "price": 7.5,
+    "category": "Pastries",
+    "source": "https://www.starbucks.pe/menu/alimentos/pastries",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-FOOD-KEKE-LIMON",
+    "label": "Keke de Limón",
+    "price": 10.5,
+    "category": "Pastries",
+    "source": "https://www.starbucks.pe/menu/alimentos/pastries",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-FOOD-GALLETA-CHOCOCHIPS",
+    "label": "Galleta de Chocochips",
+    "price": 7.5,
+    "category": "Pastries",
+    "source": "https://www.starbucks.pe/menu/alimentos/pastries",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-FOOD-EGG-BITES",
+    "label": "Egg Bites (2 un)",
+    "price": 10,
+    "category": "Pastries",
+    "source": "https://www.starbucks.pe/menu/alimentos/pastries",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  },
+  {
+    "ref": "SB-FOOD-KEKE-PISTACHO",
+    "label": "Keke de naranja con Pistacho",
+    "price": 10.5,
+    "category": "Pastries",
+    "source": "https://www.starbucks.pe/menu/alimentos/pastries",
+    "source_checked_at": "2026-10-22",
+    "price_note": "Precio base publicado, con impuestos; configuración fija del prototipo académico."
+  }
 ]

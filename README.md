@@ -32,11 +32,15 @@ npm run build
 5. Para el Barista, copia la clave de Gemini desde Google AI Studio en `GEMINI_API_KEY` dentro de `.env.local`. La clave se utiliza solo desde `/api/chat` en el servidor; el modelo predeterminado es `gemini-flash-latest`. No la pegues en el chat ni en GitHub. Reinicia la tienda después de guardarla.
 6. Arrancar con `npm start`; abrir `http://localhost:3000`.
 
+El chatbot publicado en Vercel usa el mismo puente privado de Dolibarr para consultar Gemini en la laptop cuando no tiene una clave Gemini propia. La clave Gemini permanece en `.env.local`; Vercel solo necesita `DOLIBARR_BRIDGE_URL` y `DOLIBARR_BRIDGE_KEY`. La ruta restringida `/starbucks/barista` transmite la respuesta del servidor local y exige la clave del puente. Mantenga activos la tienda Node local, el puente y su túnel (`scripts/project.sh start` y `scripts/project.sh bridge`). Si se apagan o cambia la URL sin actualizar Vercel y desplegar de nuevo, el asistente responde con un aviso de desconexión. Una clave Gemini válida y acceso a su API siguen siendo necesarios.
+
 ### Base de datos y trabajo en equipo
 
 No se versiona un volcado de la base MariaDB de la laptop: puede contener clientes, movimientos, credenciales y datos de Mercado Pago. Cada integrante debe tener su propia instalación de Dolibarr/MariaDB. El módulo crea sus tablas al instalarse; `dolibarr/demomercadopago/storefront-setup.php` prepara la integración y carga de forma idempotente las referencias definidas en `dolibarr/demomercadopago/web-products.json` (stock inicial cero). Ese es el inicializador de datos portable incluido con el proyecto; no ejecuta cobros ni crea ventas históricas.
 
 Los archivos `.env.local`, `.env.*`, `runtime/`, `artifacts/`, las claves del worker y las credenciales de Mercado Pago quedan fuera de Git. Cada integrante configura sus propios secretos localmente; compártanlos por un gestor de secretos, nunca en commits, issues o chats del repositorio.
+
+Para completar el catálogo en una instalación existente sin reinstalar el módulo, ejecute `python3 scripts/import-catalog.py --apply`. Solicita el usuario/contraseña de su instalación y utiliza formularios nativos con token CSRF; omite referencias existentes. Sin `--apply` solo valida el archivo. El catálogo semilla contiene 51 referencias (21 originales del prototipo y 30 incorporadas del menú público de Starbucks Perú). La instalación piloto cuenta además con referencias previas: al 22/10/2026 tiene 51 productos en venta, incluyendo uno de prueba (50 excluyéndolo). Los 30 nuevos se crean con stock cero; las fotos de categoría son referenciales y los precios publicados «desde» se usan como base académica, con cálculo final de impuestos según Dolibarr. Las fuentes y fecha de consulta están en el JSON. La tienda y el Barista incorporan automáticamente las referencias que devuelve Dolibarr.
 
 Para procesos que se puedan apagar/encender:
 
@@ -90,7 +94,7 @@ Fuentes del flujo: [Yape con Orders](https://www.mercadopago.com.pe/developers/e
 
 1. Mantener Framework Preset **TanStack Start**, Node **24.x**, `npm ci` y `npm run build`. Quitar la sobreescritura de Output Directory.
 2. Solo en **Production**, guardar `DOLIBARR_BRIDGE_URL=https://TUNEL-ACTUAL/dolibarr/custom/demomercadopago/storefront.php` y `DOLIBARR_BRIDGE_KEY` como secreto. No usar el prefijo `VITE_`. No habilitar producción real en previews ajenas.
-3. En la laptop: `scripts/project.sh bridge`. Esto enciende el túnel restringido y la conciliación web; Apache y MariaDB deben estar activos. La URL aparece en `runtime/dolibarr-tunnel.log`. Solo expone `storefront.php` autenticado, `webhook.php` firmado y `public.php` para páginas de checkout con una capacidad de un solo pedido; el panel Dolibarr devuelve 404.
+3. En la laptop: `scripts/project.sh start` y `scripts/project.sh bridge`. Esto enciende la tienda local, el túnel restringido y la conciliación web; Apache y MariaDB deben estar activos. La URL aparece en `runtime/dolibarr-tunnel.log`. Expone `storefront.php` autenticado, `webhook.php` firmado, `public.php` para páginas de checkout con una capacidad de un solo pedido y `/starbucks/barista` autenticado para el chatbot local; el panel Dolibarr devuelve 404.
 4. Desplegar la web. Comprobar `/api/dolibarr/catalog`, un pedido sin cobrar y su cancelación, y que el catálogo se cierre al apagar el puente. Cambiar el webhook productivo de Mercado Pago a `https://DOMINIO-VERCEL/api/mercadopago/webhook` después de verificarlo.
 5. Si cambia la dirección temporal del puente, actualizar `DOLIBARR_BRIDGE_URL` y volver a desplegar. `scripts/project.sh stop` también detiene este puente y su túnel.
 
@@ -99,3 +103,7 @@ En Hobby, un commit de un colaborador en un repositorio privado puede quedar blo
 ### Actualizar la publicación
 
 La cuenta propietaria del proyecto debe publicar el commit en `main`. Antes de compartir el enlace, verificar que Vercel muestre **Ready** y que `/api/dolibarr/catalog` responda conectado. Un push a GitHub no garantiza que el despliegue haya terminado.
+
+## Catálogo y analítica para el equipo
+
+El [estado del catálogo y de los reportes](docs/estado-catalogo-reportes.md) documenta las cifras verificadas, sus límites y cómo volver a consultarlas. El código del módulo de seis dashboards está en `dolibarr/starbuckskpi/`. `python3 scripts/audit-monthly-reports.py --year 2026` consulta las estadísticas nativas sin crear compras ni pagos. Los reportes actuales no contienen una carga de 100 ventas históricas.

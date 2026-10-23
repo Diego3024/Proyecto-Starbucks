@@ -30,6 +30,10 @@ class FakeResponse:
     def read(self, _limit):
         return self.body
 
+    def read1(self, limit):
+        chunk, self.body = self.body[:limit], self.body[limit:]
+        return chunk
+
 
 class BridgeProxyTests(TestCase):
     def setUp(self):
@@ -82,6 +86,32 @@ class BridgeProxyTests(TestCase):
 
         self.assertEqual(raised.exception.code, 404)
         self.assertEqual(called, [])
+
+    def test_barista_stream_targets_local_node_with_private_auth(self):
+        forwarded = []
+        stream = b'data: {"type":"text-delta","delta":"Hola"}\n\ndata: [DONE]\n\n'
+
+        def upstream(request, timeout):
+            forwarded.append(request)
+            return FakeResponse("text/event-stream", stream)
+
+        url = f"http://127.0.0.1:{self.server.server_port}{bridge.BARISTA}"
+        with patch.object(bridge, "urlopen", upstream):
+            with http_urlopen(Request(url, data=b'{"messages":[]}', headers={
+                "Content-Type": "application/json", "X-Starbucks-Key": "test-only",
+            })) as response:
+                self.assertEqual(response.read(), stream)
+                self.assertEqual(response.headers.get('x-vercel-ai-ui-message-stream'), 'v1')
+        self.assertEqual(forwarded[0].full_url, 'http://127.0.0.1:3000/api/chat')
+        headers = {name.lower(): value for name, value in forwarded[0].header_items()}
+        self.assertEqual(headers['x-starbucks-key'], 'test-only')
+        self.assertEqual(headers['x-starbucks-barista-relay'], '1')
+
+    def test_barista_get_is_rejected(self):
+        url = f"http://127.0.0.1:{self.server.server_port}{bridge.BARISTA}"
+        with self.assertRaises(HTTPError) as raised:
+            http_urlopen(url)
+        self.assertEqual(raised.exception.code, 405)
 
 
 if __name__ == "__main__":

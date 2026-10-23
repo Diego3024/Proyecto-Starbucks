@@ -4,6 +4,7 @@ import { products, memberships, storeProducts, productRefs, type Product } from 
 import { useAuth } from "./auth";
 import type { DolibarrCatalogProduct, DolibarrCatalogResponse, PaymentConfiguration, WebOrder } from "./dolibarr.types";
 import fallbackImage from "@/assets/products/coffee-reserve.jpg";
+import { catalogPresentation } from "./catalog-presentation";
 
 export type CartItem = Product & { quantity: number };
 export type Order = {
@@ -55,7 +56,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [inventory]);
   const catalog = useMemo(() => [
     ...siteCatalog.map(resolveProduct),
-    ...inventory.filter((p) => !Object.values(productRefs).includes(p.ref)).map((p): Product => ({ id: 10000 + p.id, ref: p.ref, title: p.label, price: p.price, stock: p.stock, taxRate: p.taxRate, description: p.description, category: "Catálogo de tienda", collection: "En tienda", image: fallbackImage, exclusive: false })),
+    ...inventory.filter((p) => !Object.values(productRefs).includes(p.ref)).map((p): Product => ({ id: 10000 + p.id, ref: p.ref, title: p.label, price: p.price, stock: p.stock, taxRate: p.taxRate, description: p.description, ...catalogPresentation(p.ref), collection: "En tienda", exclusive: false })),
   ], [inventory, resolveProduct]);
   const items = useMemo(() => catalog.map((p) => ({ ...p, quantity: ids.filter((id) => id === p.id).length })).filter((p) => p.quantity > 0), [catalog, ids]);
   const subtotal = Math.round(items.reduce((sum,p) => sum + p.price * p.quantity,0) * 100) / 100;

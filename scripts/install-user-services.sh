@@ -40,6 +40,8 @@ EOF
 cat > "$HOME/.config/systemd/user/starbucks-dolibarr-bridge.service" <<EOF
 [Unit]
 Description=Puente restringido de Dolibarr para tienda Vercel
+Requires=starbucks-storefront.service
+After=starbucks-storefront.service
 [Service]
 WorkingDirectory=$project_dir
 ExecStart=/usr/bin/python3 $project_dir/scripts/bridge-proxy.py
