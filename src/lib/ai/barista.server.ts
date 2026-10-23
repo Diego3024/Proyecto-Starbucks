@@ -78,12 +78,11 @@ export async function handleBaristaChat(request: Request) {
   if (!geminiApiKey && canRelay) return relayBaristaChat(request, parsed.data);
 
   const useGemini = Boolean(geminiApiKey);
+  const geminiModel = process.env["GEMINI_MODEL"] || "gemini-3.1-flash-lite";
   let lovableRunIdFetch: ReturnType<typeof createLovableAiGatewayRunIdFetch> | undefined;
   let model;
   if (useGemini) {
-    model = createGoogleGenerativeAI({ apiKey: geminiApiKey! })(
-      process.env["GEMINI_MODEL"] || "gemini-flash-latest",
-    );
+    model = createGoogleGenerativeAI({ apiKey: geminiApiKey! })(geminiModel);
   } else {
     lovableRunIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
     model = createOpenAI({
@@ -113,6 +112,9 @@ export async function handleBaristaChat(request: Request) {
     messages: await convertToModelMessages(validated.data),
     abortSignal: AbortSignal.any([request.signal, AbortSignal.timeout(45_000)]),
     maxRetries: 0,
+    ...(useGemini && geminiModel === "gemini-3.1-flash-lite" && {
+      providerOptions: { google: { thinkingConfig: { thinkingLevel: "minimal" } } },
+    }),
     ...(!useGemini && {
       providerOptions: {
         openai: {

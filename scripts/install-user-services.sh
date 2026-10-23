@@ -29,7 +29,7 @@ EOF
 cat > "$HOME/.config/systemd/user/starbucks-storefront-tunnel.service" <<EOF
 [Unit]
 Description=Tunnel temporal de la tienda Starbucks
-Requires=starbucks-storefront.service
+Wants=starbucks-storefront.service
 After=starbucks-storefront.service
 [Service]
 WorkingDirectory=$project_dir
@@ -40,7 +40,7 @@ EOF
 cat > "$HOME/.config/systemd/user/starbucks-dolibarr-bridge.service" <<EOF
 [Unit]
 Description=Puente restringido de Dolibarr para tienda Vercel
-Requires=starbucks-storefront.service
+Wants=starbucks-storefront.service
 After=starbucks-storefront.service
 [Service]
 WorkingDirectory=$project_dir
@@ -51,7 +51,7 @@ EOF
 cat > "$HOME/.config/systemd/user/starbucks-dolibarr-tunnel.service" <<EOF
 [Unit]
 Description=Tunnel restringido hacia puente Dolibarr
-Requires=starbucks-dolibarr-bridge.service
+Wants=starbucks-dolibarr-bridge.service
 After=starbucks-dolibarr-bridge.service
 [Service]
 WorkingDirectory=$project_dir
