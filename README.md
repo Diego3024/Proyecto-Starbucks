@@ -29,7 +29,14 @@ npm run build
 2. En Dolibarr: Configuración → Módulos → Instalar módulo externo. Cargar `artifacts/module_demomercadopago-1.4.0.zip`. Se actualiza `demomercadopago`; las credenciales de Mercado Pago permanecen en la base de datos.
 3. Abrir `/dolibarr/custom/demomercadopago/storefront-setup.php` como administrador y preparar la conexión. Usa almacén 1 (`ALM-PIL-LIM`) y el administrador configurador como operador. Las instalaciones con otra entidad/almacén requieren ajustar esa selección antes de habilitarla.
 4. Descargar la configuración privada y guardarla como `.env.local` junto a `package.json`. Ese archivo se excluye de Git. No se necesitan Client Secret ni nuevas credenciales Mercado Pago en la web.
-5. Arrancar con `npm start`; abrir `http://localhost:3000`.
+5. Para el Barista, copia la clave de Gemini desde Google AI Studio en `GEMINI_API_KEY` dentro de `.env.local`. La clave se utiliza solo desde `/api/chat` en el servidor; el modelo predeterminado es `gemini-flash-latest`. No la pegues en el chat ni en GitHub. Reinicia la tienda después de guardarla.
+6. Arrancar con `npm start`; abrir `http://localhost:3000`.
+
+### Base de datos y trabajo en equipo
+
+No se versiona un volcado de la base MariaDB de la laptop: puede contener clientes, movimientos, credenciales y datos de Mercado Pago. Cada integrante debe tener su propia instalación de Dolibarr/MariaDB. El módulo crea sus tablas al instalarse; `dolibarr/demomercadopago/storefront-setup.php` prepara la integración y carga de forma idempotente las referencias definidas en `dolibarr/demomercadopago/web-products.json` (stock inicial cero). Ese es el inicializador de datos portable incluido con el proyecto; no ejecuta cobros ni crea ventas históricas.
+
+Los archivos `.env.local`, `.env.*`, `runtime/`, `artifacts/`, las claves del worker y las credenciales de Mercado Pago quedan fuera de Git. Cada integrante configura sus propios secretos localmente; compártanlos por un gestor de secretos, nunca en commits, issues o chats del repositorio.
 
 Para procesos que se puedan apagar/encender:
 
@@ -83,7 +90,7 @@ Fuentes del flujo: [Yape con Orders](https://www.mercadopago.com.pe/developers/e
 
 1. Mantener Framework Preset **TanStack Start**, Node **24.x**, `npm ci` y `npm run build`. Quitar la sobreescritura de Output Directory.
 2. Solo en **Production**, guardar `DOLIBARR_BRIDGE_URL=https://TUNEL-ACTUAL/dolibarr/custom/demomercadopago/storefront.php` y `DOLIBARR_BRIDGE_KEY` como secreto. No usar el prefijo `VITE_`. No habilitar producción real en previews ajenas.
-3. En la laptop: `scripts/project.sh bridge`. Esto enciende el túnel restringido y la conciliación web; Apache y MariaDB deben estar activos. La URL aparece en `runtime/dolibarr-tunnel.log`. Solo expone `storefront.php` autenticado y `webhook.php` firmado; el panel Dolibarr devuelve 404.
+3. En la laptop: `scripts/project.sh bridge`. Esto enciende el túnel restringido y la conciliación web; Apache y MariaDB deben estar activos. La URL aparece en `runtime/dolibarr-tunnel.log`. Solo expone `storefront.php` autenticado, `webhook.php` firmado y `public.php` para páginas de checkout con una capacidad de un solo pedido; el panel Dolibarr devuelve 404.
 4. Desplegar la web. Comprobar `/api/dolibarr/catalog`, un pedido sin cobrar y su cancelación, y que el catálogo se cierre al apagar el puente. Cambiar el webhook productivo de Mercado Pago a `https://DOMINIO-VERCEL/api/mercadopago/webhook` después de verificarlo.
 5. Si cambia la dirección temporal del puente, actualizar `DOLIBARR_BRIDGE_URL` y volver a desplegar. `scripts/project.sh stop` también detiene este puente y su túnel.
 

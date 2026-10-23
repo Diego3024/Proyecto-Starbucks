@@ -1,3 +1,4 @@
+import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
 import { convertToModelMessages, safeValidateUIMessages, streamText, type UIMessage } from "ai";
 import { z } from "zod";
@@ -15,7 +16,9 @@ import type { DolibarrCatalogResponse } from "@/lib/dolibarr.types";
 
 const requestSchema = z.object({ messages: z.array(z.unknown()) });
 
-const systemPrompt = (liveCatalog: string) => `Eres el Barista Virtual de Starbucks Perú para un prototipo conceptual. Responde siempre en español peruano natural, cálido, breve y útil. Puedes entender expresiones coloquiales, pero mantén un tono profesional y amigable.
+const systemPrompt = (
+  liveCatalog: string,
+) => `Eres el Barista Virtual de Starbucks Perú para un prototipo conceptual. Responde siempre en español peruano natural, cálido, breve y útil. Puedes entender expresiones coloquiales, pero mantén un tono profesional y amigable.
 
 Tu información autorizada es:
 - Tienda: Plaza San Miguel, Av. de la Marina 21, Lima, Perú.
@@ -34,14 +37,19 @@ WHATSAPP: NO menciones WhatsApp, teléfonos ni contacto en respuestas normales n
 
 function safeErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : "No pudimos responder en este momento.";
-  if (/credit|402/i.test(message)) return "El asistente no tiene créditos disponibles por el momento.";
-  if (/rate|429/i.test(message)) return "Hay muchas consultas en este momento. Inténtalo nuevamente en unos minutos.";
+  if (/credit|402/i.test(message))
+    return "El asistente no tiene créditos disponibles por el momento.";
+  if (/rate|429/i.test(message))
+    return "Hay muchas consultas en este momento. Inténtalo nuevamente en unos minutos.";
   return "No pudimos responder en este momento. Inténtalo nuevamente.";
 }
 
 export async function handleBaristaChat(request: Request) {
-  const apiKey = process.env["LOVABLE_API_KEY"];
-  if (!apiKey) return Response.json({ message: "El asistente no está configurado." }, { status: 401 });
+  const geminiApiKey = process.env["GEMINI_API_KEY"];
+  const lovableApiKey = process.env["LOVABLE_API_KEY"];
+  if (!geminiApiKey && !lovableApiKey) {
+    return Response.json({ message: "El asistente no está configurado." }, { status: 401 });
+  }
 
   let payload: unknown;
   try {
@@ -51,50 +59,68 @@ export async function handleBaristaChat(request: Request) {
   }
 
   const parsed = requestSchema.safeParse(payload);
-  if (!parsed.success) return Response.json({ message: "La conversación no es válida." }, { status: 400 });
+  if (!parsed.success)
+    return Response.json({ message: "La conversación no es válida." }, { status: 400 });
 
   const validated = await safeValidateUIMessages({ messages: parsed.data.messages as UIMessage[] });
-  if (!validated.success) return Response.json({ message: "El historial del chat no es válido." }, { status: 400 });
+  if (!validated.success)
+    return Response.json({ message: "El historial del chat no es válido." }, { status: 400 });
 
-  const runIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
-  const provider = createOpenAI({
-    baseURL: "https://ai.gateway.lovable.dev/v1",
-    apiKey,
-    headers: { "Lovable-API-Key": apiKey, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
-    fetch: runIdFetch.fetch,
-  });
+  const useGemini = Boolean(geminiApiKey);
+  let lovableRunIdFetch: ReturnType<typeof createLovableAiGatewayRunIdFetch> | undefined;
+  let model;
+  if (useGemini) {
+    model = createGoogleGenerativeAI({ apiKey: geminiApiKey! })(
+      process.env["GEMINI_MODEL"] || "gemini-flash-latest",
+    );
+  } else {
+    lovableRunIdFetch = createLovableAiGatewayRunIdFetch(getLovableAiGatewayRunId(request));
+    model = createOpenAI({
+      baseURL: "https://ai.gateway.lovable.dev/v1",
+      apiKey: lovableApiKey!,
+      headers: { "Lovable-API-Key": lovableApiKey!, "X-Lovable-AIG-SDK": "vercel-ai-sdk" },
+      fetch: lovableRunIdFetch.fetch,
+    }).responses("openai/gpt-6-astra");
+  }
 
-  let liveCatalog = "Dolibarr desconectado: no confirmes precios ni disponibilidad y no prometas una compra.";
+  let liveCatalog =
+    "Dolibarr desconectado: no confirmes precios ni disponibilidad y no prometas una compra.";
   try {
     const response = await dolibarrRequest("catalog");
     const data = response.data as DolibarrCatalogResponse;
-    if (response.status === 200 && data.status === "connected") liveCatalog = data.products.map((p) => {
-      const item = catalog.find((i) => productRefs[i.id] === p.ref);
-      return `${item?.id ?? 10000+p.id} | ${p.label} | S/ ${p.price.toFixed(2)} | stock: ${p.stock}`;
-    }).join("\n");
+    if (response.status === 200 && data.status === "connected")
+      liveCatalog = data.products
+        .map((p) => {
+          const item = catalog.find((i) => productRefs[i.id] === p.ref);
+          return `${item?.id ?? 10000 + p.id} | ${p.label} | S/ ${p.price.toFixed(2)} | stock: ${p.stock}`;
+        })
+        .join("\n");
   } catch {}
   const result = streamText({
-    model: provider.responses("openai/gpt-6-astra"),
+    model,
     system: systemPrompt(liveCatalog),
     messages: await convertToModelMessages(validated.data),
     abortSignal: request.signal,
-    providerOptions: {
-      openai: {
-        forceReasoning: true,
-        reasoningEffort: "low",
-        reasoningSummary: "auto",
-        store: false,
-        include: ["reasoning.encrypted_content"],
+    ...(!useGemini && {
+      providerOptions: {
+        openai: {
+          forceReasoning: true,
+          reasoningEffort: "low",
+          reasoningSummary: "auto",
+          store: false,
+          include: ["reasoning.encrypted_content"],
+        },
       },
-    },
+    }),
   });
 
-  return withLovableAiGatewayRunIdHeader(
-    result.toUIMessageStreamResponse({
-      originalMessages: validated.data,
-      sendReasoning: true,
-      onError: safeErrorMessage,
-    }),
-    runIdFetch,
-  );
+  const response = result.toUIMessageStreamResponse({
+    originalMessages: validated.data,
+    sendReasoning: !useGemini,
+    onError: safeErrorMessage,
+  });
+
+  return lovableRunIdFetch
+    ? withLovableAiGatewayRunIdHeader(response, lovableRunIdFetch)
+    : response;
 }
