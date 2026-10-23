@@ -65,8 +65,8 @@
   },
   {
     "ref": "PRUEBA-YAPE-1SOL",
-    "label": "Producto de prueba Yape - S/ 1.00",
-    "price": 1,
+    "label": "Producto de prueba Yape - S/ 2.00",
+    "price": 2,
     "category": "Catálogo original del prototipo",
     "source_type": "prototipo_academico",
     "price_note": "Precio de referencia de la instalación académica; no es una tarifa oficial de Starbucks."

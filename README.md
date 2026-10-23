@@ -68,7 +68,7 @@ Se reutiliza la clave de firma ya guardada en Dolibarr. La ruta comprueba la fir
 ## Prueba real
 
 1. Revisar stock y límites en Dolibarr. Se conserva el límite anterior de esta cuenta (S/ 20 al conectar); no se amplía automáticamente.
-2. Agregar un producto con existencias (para una prueba pequeña: dos unidades de `PRUEBA-YAPE-1SOL`, total S/ 2).
+2. Agregar un producto con existencias (para una prueba pequeña: una unidad de `PRUEBA-YAPE-1SOL`, precio actualizado S/ 2; se conserva la referencia histórica).
 3. Preparar pedido, revisar el monto confirmado y autorizar desde la cuenta Yape del comprador.
 4. Verificar el estado pagado, la factura, el movimiento de stock y la actividad de Mercado Pago. La cifra del cobro es bruta; el saldo neto puede incluir comisiones.
 5. Revisar recepción del correo. Se usa el SMTP de Dolibarr; su entrega debe comprobarse con la compra real.
@@ -106,6 +106,13 @@ La cuenta propietaria del proyecto debe publicar el commit en `main`. Antes de c
 
 ## Catálogo y analítica para el equipo
 
-El [estado del catálogo y de los reportes](docs/estado-catalogo-reportes.md) documenta las cifras verificadas, sus límites y cómo volver a consultarlas. El código del módulo de seis dashboards está en `dolibarr/starbuckskpi/`. `python3 scripts/audit-monthly-reports.py --year 2026` consulta las estadísticas nativas sin crear compras ni pagos. Los reportes actuales no contienen una carga de 100 ventas históricas.
+El [estado del catálogo y de los reportes](docs/estado-catalogo-reportes.md) documenta las cifras verificadas, sus límites y cómo volver a consultarlas. El código del módulo de seis dashboards está en `dolibarr/starbuckskpi/`. `python3 scripts/audit-monthly-reports.py --year 2026` consulta las estadísticas nativas sin crear compras ni pagos. La carga posterior de 240 ventas SIM y el nuevo historial mensual están documentados en [carga-academica-ventas.md](docs/carga-academica-ventas.md).
 
 Al reiniciar la tienda o el proxy para actualizar código, los túneles conservan su proceso y dirección. Las dependencias de arranque usan `Wants` y `After`; `scripts/project.sh stop` sigue deteniendo todos los servicios. Mientras un origen se reinicia, el túnel puede responder desconectado. Un reinicio del propio túnel aún puede cambiar su dominio y exige actualizar Vercel.
+
+## Inventario y ventas académicas
+
+El piloto tiene 51 productos con existencias y el producto de prueba cuesta S/ 2.
+Se añadieron 240 compras simuladas entre enero y octubre de 2026.
+Consulta [la distribución, el reporte mensual y el SQL reproducible](docs/carga-academica-ventas.md).
+Los datos SIM son académicos; el checkout Yape sigue siendo de producción con dinero real.

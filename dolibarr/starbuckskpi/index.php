@@ -4,6 +4,7 @@
  */
 require '../../main.inc.php';
 require_once __DIR__.'/lib/live.php';
+require_once __DIR__.'/lib/sales-history.php';
 
 if (!$user->hasRight('starbucksdashboards', 'read')) {
     accessforbidden();
@@ -50,7 +51,7 @@ print '</div>';
 
 print '<div class="sb-warning"><strong>Datos de esta instalación:</strong> las cifras visibles se consultan en Dolibarr al abrir la página. Si faltan datos para un KPI, se indica sin medición. Son registros académicos de esta instancia, no resultados de Starbucks.</div>';
 print '<div class="sb-live">';
-print '<div class="sb-live-label"><span class="sb-live-dot"></span> Registros reales en Dolibarr</div>';
+print '<div class="sb-live-label"><span class="sb-live-dot"></span> Registros de esta instalación</div>';
 foreach ($snapshot as $label => $count) {
     print '<div class="sb-live-item"><strong>'.starbuckskpi_h($count).'</strong><span>'.starbuckskpi_h($label).'</span></div>';
 }
@@ -67,6 +68,8 @@ $dashboard = $dashboards[$selected];
 print '<section class="sb-section-heading"><div><div class="sb-eyebrow">DASHBOARD '.str_pad((string) $selected, 2, '0', STR_PAD_LEFT).' / 06</div>';
 print '<h2>'.starbuckskpi_h($dashboard['title']).'</h2><p>'.starbuckskpi_h($dashboard['subtitle']).'</p></div>';
 print '<span class="sb-report-count">'.count($dashboard['reports']).' reportes</span></section>';
+
+if ($selected === 2) sb_render_sales_history($db, $conf->entity, GETPOST('year', 'int') ?: (int) date('Y'));
 
 print '<div class="sb-grid">';
 foreach ($dashboard['reports'] as $report) {

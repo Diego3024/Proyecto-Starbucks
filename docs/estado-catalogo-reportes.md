@@ -1,6 +1,11 @@
 # Catálogo y reportes de la instalación piloto
 
-Comprobación: 22 de octubre de 2026, Dolibarr 24.0.1.
+Comprobación inicial: 22 de octubre de 2026, Dolibarr 24.0.1.
+
+**Actualización posterior:** ya se aplicó la carga de stock y 240 ventas SIM.
+El resultado vigente, conteos por mes y SQL reproducible están en
+[carga-academica-ventas.md](carga-academica-ventas.md). Los conteos que siguen
+documentan el estado anterior a esa carga.
 
 ## Catálogo
 
