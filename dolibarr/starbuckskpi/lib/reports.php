@@ -46,7 +46,7 @@ return array (
       4 =>
       array (
         'id' => '3.7.1.5',
-        'title' => 'Desempeño y riesgo de proveedores',
+        'title' => 'Cumplimiento OTIF de proveedores',
         'priority' => 'Alta',
         'decision' => 'Revisar incumplimientos repetidos y preparar alternativas aprobadas.',
         'outcome' => 'Proteger la continuidad y la consistencia de las recetas.',
@@ -90,7 +90,7 @@ return array (
       2 =>
       array (
         'id' => '3.7.2.3',
-        'title' => 'Rentabilidad por canal',
+        'title' => 'Contribución por canal',
         'priority' => 'Alta',
         'decision' => 'Ajustar promociones o condiciones del canal con bajo margen.',
         'outcome' => 'Evitar que más pedidos oculten menor contribución.',

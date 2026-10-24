@@ -1,0 +1,19 @@
+reporte,vista,tablas_nativas,tablas_auxiliares
+3.7.1.1,sbpe_r_3711_stock,llx_categorie; llx_facture; llx_facturedet; llx_product; llx_product_stock,sbpe_config; sbpe_producto_categoria; sbpe_sede; sbpe_sede_producto; sbpe_venta
+3.7.1.2,sbpe_r_3712_vencimiento_merma,llx_product; llx_product_lot,sbpe_config; sbpe_lote_stock; sbpe_merma; sbpe_sede
+3.7.1.3,sbpe_r_3713_quiebres,llx_product; llx_product_stock,sbpe_config; sbpe_quiebre; sbpe_sede; sbpe_sede_producto
+3.7.1.5,sbpe_r_3715_proveedores,llx_commande_fournisseur; llx_commande_fournisseurdet; llx_societe,sbpe_config; sbpe_oc_sede; sbpe_recepcion; sbpe_sede
+3.7.1.6,sbpe_r_3716_oc_pendientes,llx_commande_fournisseur; llx_commande_fournisseurdet; llx_product; llx_societe,sbpe_config; sbpe_oc_sede; sbpe_recepcion; sbpe_sede
+3.7.2.1,sbpe_r_3721_ventas,llx_facture,sbpe_config; sbpe_sede; sbpe_venta
+3.7.2.2,sbpe_r_3722_margen_categoria,llx_categorie; llx_facture; llx_facturedet; llx_product,sbpe_config; sbpe_producto_categoria; sbpe_sede; sbpe_venta
+3.7.2.3,sbpe_r_3723_contribucion_canal,llx_categorie; llx_facture; llx_facturedet; llx_product,sbpe_config; sbpe_producto_categoria; sbpe_sede; sbpe_venta
+3.7.2.4,sbpe_r_3724_ticket_promedio,llx_facture,sbpe_config; sbpe_sede; sbpe_venta
+3.7.3.1,sbpe_r_3731_entregas,llx_facture,sbpe_config; sbpe_sede; sbpe_venta
+3.7.3.2,sbpe_r_3732_capacidad,llx_facture,sbpe_capacidad_hora; sbpe_config; sbpe_sede; sbpe_venta
+3.7.4.1,sbpe_r_3741_recurrencia,llx_facture,sbpe_config; sbpe_sede; sbpe_venta
+3.7.4.3,sbpe_r_3743_satisfaccion,llx_facture,sbpe_config; sbpe_encuesta; sbpe_sede; sbpe_venta
+3.7.4.4,sbpe_r_3744_reclamos,llx_ticket,sbpe_config; sbpe_sede; sbpe_ticket_sede
+3.7.5.1,sbpe_r_3751_dotacion,llx_facture,sbpe_capacidad_hora; sbpe_config; sbpe_sede; sbpe_venta
+3.7.5.2,sbpe_r_3752_disponibilidad,,sbpe_config; sbpe_monitoreo; sbpe_sede
+3.7.6.1,sbpe_r_3761_resumen_kpi,llx_categorie; llx_facture; llx_facturedet; llx_product; llx_product_stock; llx_ticket,sbpe_config; sbpe_encuesta; sbpe_monitoreo; sbpe_producto_categoria; sbpe_sede; sbpe_sede_producto; sbpe_ticket_sede; sbpe_venta
+3.7.6.2,sbpe_r_3762_alertas,llx_product; llx_product_stock; llx_ticket,sbpe_config; sbpe_monitoreo; sbpe_sede; sbpe_sede_producto; sbpe_ticket_sede
