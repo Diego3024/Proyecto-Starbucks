@@ -114,3 +114,16 @@ No usar `--force`: ante un error se debe detener la carga. Las inserciones final
 - Sin diferencias entre saldo por producto/almacén y suma de movimientos, ni entre saldos de productos con lotes y sus lotes.
 - Los registros operativos anteriores permanecen intactos. No quedan tablas `zzpe_*`.
 - PHP validado, revisión visual y evidencia del resumen de gerencia guardada en el paquete del USB.
+
+## Pareto mensual añadido el 24/10/2026
+
+En **Ventas y rentabilidad** se añadió un Pareto adicional, con acceso desde Gerencia. Su alcance difiere de las 18 tarjetas de cohorte: consulta **todos los productos físicos de la entidad** y las líneas de todas sus facturas de venta nativas validadas o pagadas, incluidas las ventas nuevas del TPV, de caja o de la tienda web cuando generan una factura válida. No restringe por marca de importación. Los pedidos sin factura validada, borradores y facturas abandonadas no cuentan. Las notas de crédito no se descuentan; es un ranking de unidades brutas vendidas.
+
+- Selector independiente **Mes del Pareto** (mes completo), combinado con la sede superior. Las ventas sin asignación a una sede ficticia solo se incluyen al seleccionar todas las sedes.
+- Todos los productos aparecen, incluidos los de cero unidades; actualmente son **62**, también con los productos internos e insumos registrados. No existe recorte a un top 10. El gráfico se desplaza horizontalmente y la tabla presenta el ranking completo.
+- Barras descendentes por unidades, línea acumulada con eje derecho de 0–100 % y referencia del 80 %. El grupo destacado incluye el producto que alcanza o supera ese umbral. No se presupone una distribución 80/20.
+- Las cifras se consultan nuevamente al abrir el reporte o pulsar **Ver mes**; no es una imagen ni un total fijo. Las altas de productos también se incorporan en la siguiente consulta.
+- Un mes sin ventas conserva el catálogo a cero y muestra los porcentajes sin medición.
+- Verificación de octubre de 2026: **1.331 unidades, 38 productos con venta, 7 productos para alcanzar el 80 %**. Comparación contra suma directa de `llx_facturedet`, y pruebas de mes vacío y filtro de sede. El resto de tarjetas continúa utilizando la cohorte descrita arriba.
+
+Código: `dolibarr/starbuckskpi/lib/pareto.php`. Prueba de solo lectura: `scripts/reportes-peru/verificar_pareto.php` (las mismas variables de conexión del verificador anterior). El instalador del módulo incluye el nuevo archivo.
