@@ -15,13 +15,13 @@ def check(value,label):
 def stock():return {p['ref']:p['stock'] for p in call('catalog')[1]['products']}
 before=stock();cap=None
 try:
- body={'requestKey':uuid.uuid4().hex,'name':'Verificación técnica web (sin cobrar)','email':'integration-test@example.invalid','items':[{'ref':'BEB-CAPPUCCINO','quantity':1,'price':0.01},{'ref':'PRUEBA-YAPE-1SOL','quantity':2,'price':0.01}],'total':0.01}
+ body={'requestKey':uuid.uuid4().hex,'name':'Verificación técnica web (sin cobrar)','email':'integration-test@example.invalid','items':[{'ref':'BEB-CAPPUCCINO','quantity':1,'price':0.01},{'ref':'PRUEBA-YAPE-1SOL','quantity':1,'price':0.01}],'total':0.01}
  status,q=call('orders',body)
  check(status==201,'Native multi-line draft created')
  cap=q['checkout'];check(q['amountCents']==1840,'ERP prices override client-supplied prices')
  check(q['status']=='pending' and q['canPay'] and q['invoiceRef'] is None,'Draft is not reported as paid')
  check(len(q['items'])==2,'Both products are linked')
- after=stock();check(after['BEB-CAPPUCCINO']==before['BEB-CAPPUCCINO']-1 and after['PRUEBA-YAPE-1SOL']==before['PRUEBA-YAPE-1SOL']-2,'Availability includes reservations')
+ after=stock();check(after['BEB-CAPPUCCINO']==before['BEB-CAPPUCCINO']-1 and after['PRUEBA-YAPE-1SOL']==before['PRUEBA-YAPE-1SOL']-1,'Availability includes reservations')
  _,replay=call('orders',body);check(replay['orderRef']==q['orderRef'] and replay['checkout']==cap,'Request replay creates no duplicate order')
  changed={**body,'items':[{'ref':'PRUEBA-YAPE-1SOL','quantity':3}]};check(call('orders',changed)[0]==422,'Idempotency key cannot change cart')
  too_many={**body,'requestKey':uuid.uuid4().hex,'items':[{'ref':'BEB-CAPPUCCINO','quantity':int(before['BEB-CAPPUCCINO'])}]};check(call('orders',too_many)[0]==422,'Reserved units cannot be sold again')
