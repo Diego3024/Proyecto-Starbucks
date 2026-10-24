@@ -7,6 +7,7 @@ require_once __DIR__.'/lib/live.php';
 require_once __DIR__.'/lib/sales-history.php';
 require_once __DIR__.'/lib/peru.php';
 require_once __DIR__.'/lib/pareto.php';
+require_once __DIR__.'/lib/abc.php';
 
 if (!$user->hasRight('starbucksdashboards', 'read')) {
     accessforbidden();
@@ -44,7 +45,10 @@ $snapshot = array(
 try { $pe=sb_pe_context($db,$conf->entity); }
 catch (RuntimeException $e) { llxHeader('', 'Reportes Starbucks Perú');print '<p>Debe instalarse la carga descriptiva Perú antes de abrir estos reportes. Consulte la guía de instalación del módulo.</p>';llxFooter();$db->close();exit; }
 $paretoMonth=GETPOST('mes_pareto','alphanohtml');
+$abcMonth=GETPOST('mes_abc','alphanohtml');$abcBasis=GETPOST('criterio_abc','alphanohtml');
 $filterQuery='&desde='.rawurlencode($pe['from']).'&hasta='.rawurlencode($pe['to']).'&sede='.$pe['branch'].(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',(string)$paretoMonth)?'&mes_pareto='.rawurlencode($paretoMonth):'');
+if(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',(string)$abcMonth)) $filterQuery.='&mes_abc='.rawurlencode($abcMonth);
+$filterQuery.='&criterio_abc='.($abcBasis==='costo'?'costo':'ventas');
 $export=GETPOST('descargar','alphanohtml');
 if ($export && isset(sb_pe_catalog()[$export])) {
     $definition=sb_pe_catalog()[$export];
@@ -58,7 +62,7 @@ if ($export && isset(sb_pe_catalog()[$export])) {
     fclose($out);$db->close();exit;
 }
 llxHeader('', 'Reportes Starbucks Perú');
-print '<link rel="stylesheet" href="'.starbuckskpi_h(dol_buildpath('/starbuckskpi/css/dashboard.css', 1)).'?v=2.1.0">';
+print '<link rel="stylesheet" href="'.starbuckskpi_h(dol_buildpath('/starbuckskpi/css/dashboard.css', 1)).'?v=2.2.0">';
 print '<div class="sb-shell">';
 print '<div class="sb-hero">';
 print '<div><div class="sb-eyebrow">PROTOTIPO ACADÉMICO · SECCIÓN 3.7</div>';
@@ -67,7 +71,7 @@ print '<p>Seis dashboards · 18 descriptivos con datos · 2 predictivos y 1 simu
 print '<div class="sb-hero-count"><strong>6</strong> dashboards <span>·</span> <strong>21</strong> reportes</div>';
 print '</div>';
 
-print '<div class="sb-warning"><strong>Datos de esta instalación:</strong> cohorte <strong>SBPEDEMO261023</strong>: seis sedes ficticias de Perú, 2.160 ventas simuladas en tablas nativas y datos auxiliares de operación. No son cobros reales ni resultados de Starbucks. Los 18 indicadores descriptivos usan esta cohorte. El Pareto mensual adicional consulta todo el catálogo y todas las facturas de venta válidas de la entidad, incluidos los registros previos y las ventas nuevas.</div>';
+print '<div class="sb-warning"><strong>Datos de esta instalación:</strong> cohorte <strong>SBPEDEMO261023</strong>: seis sedes ficticias de Perú, 2.160 ventas simuladas en tablas nativas y datos auxiliares de operación. No son cobros reales ni resultados de Starbucks. Los 18 indicadores descriptivos usan esta cohorte. El Pareto y el ABC adicionales consultan todo el catálogo y todas las facturas de venta válidas de la entidad, incluidos los registros previos y las ventas nuevas.</div>';
 print '<div class="sb-live">';
 print '<div class="sb-live-label"><span class="sb-live-dot"></span> Registros de esta instalación</div>';
 foreach ($snapshot as $label => $count) {
@@ -76,6 +80,8 @@ foreach ($snapshot as $label => $count) {
 print '</div>';
 print '<form class="sb-filters" method="get"><input type="hidden" name="dashboard" value="'.$selected.'"><input type="hidden" name="mainmenu" value="starbuckskpi">';
 if(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',(string)$paretoMonth)) print '<input type="hidden" name="mes_pareto" value="'.starbuckskpi_h($paretoMonth).'">';
+if(preg_match('/^\d{4}-(0[1-9]|1[0-2])$/',(string)$abcMonth)) print '<input type="hidden" name="mes_abc" value="'.starbuckskpi_h($abcMonth).'">';
+print '<input type="hidden" name="criterio_abc" value="'.($abcBasis==='costo'?'costo':'ventas').'">';
 print '<label>Desde<input type="date" name="desde" value="'.starbuckskpi_h($pe['from']).'" required></label>';
 print '<label>Hasta<input type="date" name="hasta" value="'.starbuckskpi_h($pe['to']).'" required></label>';
 print '<label>Sede<select name="sede"><option value="0">Perú · todas las sedes simuladas</option>';
@@ -98,6 +104,8 @@ $dashboard = $dashboards[$selected];
 print '<section class="sb-section-heading"><div><div class="sb-eyebrow">DASHBOARD '.str_pad((string) $selected, 2, '0', STR_PAD_LEFT).' / 06</div>';
 print '<h2>'.starbuckskpi_h($dashboard['title']).'</h2><p>'.starbuckskpi_h($dashboard['subtitle']).'</p></div>';
 print '<span class="sb-report-count">'.count($dashboard['reports']).' reportes</span></section>';
+
+if ($selected === 1) sb_render_abc($db,$pe,$selected,$abcMonth,$abcBasis);
 
 if ($selected === 2) sb_render_pareto($db,$pe,$selected,$paretoMonth);
 

@@ -127,3 +127,15 @@ En **Ventas y rentabilidad** se añadió un Pareto adicional, con acceso desde G
 - Verificación de octubre de 2026: **1.331 unidades, 38 productos con venta, 7 productos para alcanzar el 80 %**. Comparación contra suma directa de `llx_facturedet`, y pruebas de mes vacío y filtro de sede. El resto de tarjetas continúa utilizando la cohorte descrita arriba.
 
 Código: `dolibarr/starbuckskpi/lib/pareto.php`. Prueba de solo lectura: `scripts/reportes-peru/verificar_pareto.php` (las mismas variables de conexión del verificador anterior). El instalador del módulo incluye el nuevo archivo.
+
+## Análisis ABC de inventario añadido el 24/10/2026
+
+El dashboard **Inventario** (`dashboard=1`) incluye un análisis ABC para los **62 productos** de la entidad. Permite elegir el mes y la sede, y clasifica por **venta neta sin IGV** (criterio predeterminado) o por **costo histórico consumido** (`qty × buy_price_ht`). Los resultados se recalculan al consultar; usan facturas de venta de tipo 0 validadas o pagadas (`fk_statut` 1 o 2). Las notas de crédito quedan excluidas.
+
+- La dona aparece al inicio y su tamaño representa la participación de cada clase en el **valor**, no la cantidad de productos. El conteo de productos se muestra en la leyenda y en el detalle.
+- A agrupa el valor hasta aproximadamente el 80 %, B el tramo siguiente hasta el 95 % y C el resto. El producto que cruza cada umbral permanece en el grupo que lo alcanza; por eso los porcentajes reales varían y no implican una proporción fija de productos.
+- Para octubre de 2026, con venta neta sin IGV, A contiene 6 productos y S/ 16.055,10 (81,11 %); B, 7 productos y S/ 2.799,02 (14,14 %); y C, 49 productos y S/ 939,75 (4,75 %).
+- En el criterio de costo histórico, los productos con líneas vendidas sin costo histórico válido quedan **PENDIENTES** y se excluyen del denominador. En octubre hay 30 productos pendientes; las clases restantes son parciales y sus porcentajes reflejan únicamente los costos disponibles.
+- La columna de stock muestra el saldo actual por almacén o sede; no reconstruye existencias históricas. El análisis no modifica el stock ni genera compras.
+
+Código: `dolibarr/starbuckskpi/lib/abc.php`. Verificación de solo lectura: `scripts/reportes-peru/verificar_abc.php`.
