@@ -64,10 +64,11 @@ function Storefront() {
   }, [cartOpen]);
 
   function addToCart(id: number, title: string) {
-    if (!requireLogin()) return;
-    if (!add(id)) return;
+    if (!requireLogin()) return false;
+    if (!add(id)) return false;
     setNotice(`${title} se añadió a tu bolsa`);
     window.setTimeout(() => setNotice(""), 2400);
+    return true;
   }
 
   return <main id="inicio" className="min-h-screen bg-background text-foreground">
@@ -108,7 +109,7 @@ function Storefront() {
 
     <section id="ubicacion" className="bg-mint px-5 py-16 sm:py-20 lg:px-8"><div className="mx-auto max-w-7xl"><p className="text-xs font-bold uppercase tracking-[0.22em] text-primary">Visítanos</p><h2 className="mt-3 font-display text-4xl font-medium text-forest sm:text-5xl">Plaza San Miguel</h2><p className="mt-3 font-semibold text-forest">Av. de la Marina 21</p><div className="mt-8 aspect-[4/3] overflow-hidden rounded-xl border border-border bg-card sm:aspect-[16/7]"><iframe title="Mapa de Starbucks en Plaza San Miguel" src="https://www.google.com/maps?q=Av.%20de%20la%20Marina%2021%2C%20Plaza%20San%20Miguel%2C%20Lima%2C%20Per%C3%BA&output=embed" className="h-full w-full" loading="lazy" referrerPolicy="no-referrer-when-downgrade" /></div></div></section>
     <footer className="bg-forest px-5 py-14 text-primary-foreground lg:px-8"><div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[1.2fr_0.8fr_1fr]"><div><a href="#inicio" aria-label="Starbucks Perú, inicio" className="font-display text-2xl font-semibold text-primary-foreground">Starbucks<sup className="ml-0.5 text-[8px]">®</sup></a><p className="mt-5 max-w-sm text-sm leading-6 text-primary-foreground/65">Desde Lima, celebramos la calidad del café peruano y las pequeñas experiencias que hacen grande cada día.</p></div><div><h3 className="text-sm font-bold">Explora</h3><div className="mt-4 grid gap-2.5">{navItems.map((item) => <a key={item} href={`#${item.toLowerCase().replace(/ /g, "-")}`} className="w-fit text-sm text-primary-foreground/65 hover:text-primary-foreground">{item}</a>)}</div></div><div><h3 className="text-sm font-bold">Visítanos</h3><div className="mt-4 space-y-2 text-sm leading-6 text-primary-foreground/65"><p>Dirección: Av. de la Marina 21 - Plaza San Miguel, Lima, Perú</p><p>Horario: Lunes a sábado · 8:00 a.m. — 8:00 p.m.</p></div></div></div><div className="mx-auto mt-12 max-w-7xl border-t border-primary-foreground/15 pt-6 text-xs text-primary-foreground/50">© 2026 Starbucks Perú. Prototipo conceptual no afiliado.</div></footer>
-    <BaristaChat user={user} />
+    <BaristaChat user={user} onAdd={addToCart} />
     {notice && <div role="status" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-forest px-5 py-3 text-sm font-semibold text-primary-foreground shadow-xl">{notice}</div>}
     {cartOpen && <div className="fixed inset-0 z-[60]" role="dialog" aria-modal="true" aria-labelledby="cart-title"><button type="button" aria-label="Cerrar carrito" onClick={() => setCartOpen(false)} className="absolute inset-0 h-full w-full cursor-default bg-overlay backdrop-blur-sm"/><aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-cart text-cart-foreground shadow-2xl">
       <div className="flex items-start justify-between border-b border-cart-foreground/15 px-6 py-7"><div><p id="cart-title" className="text-xs font-bold uppercase tracking-[0.2em] text-gold">Tu carrito</p><p className="mt-1 font-display text-2xl">{cart.length} {cart.length === 1 ? "producto" : "productos"}</p></div><Button variant="ghost" size="icon" aria-label="Cerrar carrito" className="text-cart-foreground hover:bg-cart-foreground/10 hover:text-cart-foreground" onClick={() => setCartOpen(false)}><X /></Button></div>

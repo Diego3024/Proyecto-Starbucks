@@ -38,28 +38,32 @@ function loadMessages(user: AuthUser | null) {
   return [greeting(user)];
 }
 
-export function BaristaChat({ user }: { user: AuthUser | null }) {
+type AddToCart = (id: number, title: string) => boolean;
+
+export function BaristaChat({ user, onAdd }: { user: AuthUser | null; onAdd: AddToCart }) {
   const [open, setOpen] = useState(false);
   const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(null);
 
   useEffect(() => setInitialMessages(loadMessages(user)), [user]);
 
   if (!initialMessages) return null;
-  return <BaristaChatSession key={user?.email ?? "guest"} user={user} initialMessages={initialMessages} open={open} setOpen={setOpen} />;
+  return <BaristaChatSession key={user?.email ?? "guest"} user={user} onAdd={onAdd} initialMessages={initialMessages} open={open} setOpen={setOpen} />;
 }
 
 function BaristaChatSession({
   user,
   initialMessages,
+  onAdd,
   open,
   setOpen,
 }: {
   user: AuthUser | null;
   initialMessages: UIMessage[];
+  onAdd: AddToCart;
   open: boolean;
   setOpen: (open: boolean) => void;
 }) {
-  const { catalog } = useCart();
+  const { catalog, items, stockStatus } = useCart();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const transport = useMemo(() => new DefaultChatTransport({ api: "/api/chat" }), []);
   const { messages, sendMessage, status, stop, error } = useChat({
@@ -113,7 +117,7 @@ function BaristaChatSession({
               {messages.map((message) => {
                 const text = message.parts.filter((part) => part.type === "text").map((part) => part.text).join("\n");
                 const productIds = [...new Set([...text.matchAll(PRODUCT_MARKER)].map((m) => Number(m[1])))];
-                const cards = productIds.map((id) => catalog.find((p) => p.id === id)).filter((p) => p !== undefined);
+                const cards = (message.role === "assistant" ? productIds : []).map((id) => catalog.find((p) => p.id === id)).filter((p) => p !== undefined);
                 return (
                   <Message key={message.id} from={message.role} className={message.role === "user" ? "max-w-[84%]" : "max-w-[92%]"}>
                     <MessageContent className={message.role === "user" ? "rounded-lg bg-primary px-3.5 py-2.5 text-primary-foreground" : "rounded-lg border border-border bg-card px-3.5 py-2.5 shadow-sm"}>
@@ -123,17 +127,34 @@ function BaristaChatSession({
                       })}
                       {cards.length > 0 && (
                         <div className="mt-2 grid gap-2">
-                          {cards.map((p) => (
+                          {cards.map((p) => {
+                            const quantity = items.find((item) => item.id === p.id)?.quantity ?? 0;
+                            const unavailable = stockStatus !== "connected" || !p.ref;
+                            const soldOut = (p.stock ?? 0) <= 0;
+                            const limitReached = quantity >= Math.min(10, p.stock ?? 0);
+                            return (
                             <div key={p.id} className="flex items-center gap-3 rounded-md border border-border bg-cream p-2">
                               <img src={p.image} alt={p.title} className="size-16 shrink-0 rounded object-cover" loading="lazy" />
-                              <div className="min-w-0">
+                              <div className="min-w-0 flex-1">
                                 <p className="text-xs uppercase tracking-wide text-muted-foreground">{p.category}{p.exclusive ? " · Exclusivo" : ""}</p>
                                 <p className="text-sm font-semibold leading-snug">{p.title}</p>
                                 <div className="mt-1 text-sm"><ProductPrice product={p} /></div>
                                 {p.originalPrice && <div className="mt-1"><OfferBadge product={p} /><p className="mt-1 text-xs text-primary">Oferta por tiempo limitado</p></div>}
+                                <Button
+                                  size="sm"
+                                  className="mt-2 h-auto min-h-9 w-full whitespace-normal px-2 text-xs"
+                                  aria-label={`Agregar ${p.title} al carrito`}
+                                  disabled={unavailable || soldOut || limitReached}
+                                  onClick={() => {
+                                    if (onAdd(p.id, p.title)) toast.success(`${p.title} se agregó al carrito`);
+                                  }}
+                                >
+                                  {unavailable ? "Stock no disponible" : soldOut ? "Agotado" : limitReached ? "Límite alcanzado" : "Agregar al carrito"}
+                                </Button>
+                                {quantity > 0 && <p role="status" className="mt-1 text-xs font-medium text-primary">En tu carrito: {quantity}</p>}
                               </div>
                             </div>
-                          ))}
+                          ); })}
                         </div>
                       )}
                       {message.role === "assistant" && text.includes(WHATSAPP_URL) && (
