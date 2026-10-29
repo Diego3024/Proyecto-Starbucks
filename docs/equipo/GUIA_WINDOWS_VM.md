@@ -161,9 +161,20 @@ npm run build
 npm run dev
 ```
 
-Abrir la dirección que indique Vite, dentro de Ubuntu. Sin puente configurado, el catálogo debe indicar desconexión y no se podrán probar compras; sin clave propia, Gemini no responderá. No sustituir estas condiciones por falsas confirmaciones. El desarrollo de la tienda no requiere publicar en Vercel.
+Abrir la dirección que indique Vite, dentro de Ubuntu. Sin puente configurado, el catálogo debe indicar desconexión y no se podrán probar compras; sin clave propia, Gemini no responderá. No sustituir estas condiciones por falsas confirmaciones. El desarrollo de la tienda no requiere publicar en Vercel ni ejecutar Cloudflare. La tienda Node y Dolibarr deben estar en la misma VM; usar el navegador dentro de Ubuntu. Así 127.0.0.1 apunta a esa VM y la dirección del ERP permanece fija.
 
 Para una integración local, el responsable debe instalar también dolibarr/demomercadopago, activar DemoMercadoPago y preparar su propia configuración mediante storefront-setup.php. Primero crear/configurar un almacén local y revisar los IDs: no asumir que el almacén 1 de una VM nueva equivale al piloto de Lima de la laptop. El inicializador puede crear referencias vendibles con stock cero; no añade ventas ni los datos privados del propietario.
+
+Desde http://localhost/dolibarr/custom/demomercadopago/storefront-setup.php descargar la configuración local y guardarla como .env.local en la raíz del repositorio, conservando las variables adicionales necesarias. Debe contener esta URL local y la clave generada por el módulo de esa VM:
+
+```env
+DOLIBARR_BRIDGE_URL=http://127.0.0.1/dolibarr/custom/demomercadopago/storefront.php
+DOLIBARR_BRIDGE_KEY=CLAVE_LOCAL_DE_ESTA_VM
+```
+
+Reiniciar npm run dev después de cambiar .env.local. Abrir /api/dolibarr/catalog en el mismo origen/puerto que muestre Vite y comprobar status=connected; tener stock cero no significa desconexión. La comunicación es navegador → servidor Node local → PHP/Dolibarr local. No usar aquí la dirección pública de Vercel ni una URL trycloudflare.com. Si se usa Windows nativo, ambos servicios también deben ejecutarse en ese mismo Windows para conservar 127.0.0.1.
+
+La fuente web, las rutas API y vercel.json están en GitHub. El proyecto desplegado en la cuenta Vercel, sus variables privadas y .vercel/project.json no se clonan con Git. El equipo no necesita acceso a Vercel para este flujo local. Solo el responsable de publicación actualizará el puente público y redesplegará cuando se acuerde una demostración externa.
 
 Las claves del puente se generan para esa VM y se guardan en .env.local. Mantener Mercado Pago de producción y SMTP deshabilitados. No ejecutar production.php ni los servicios de conciliación para conseguir una pantalla de reportes. scripts/project.sh requiere unidades previamente instaladas y claves locales; no es un instalador general.
 
