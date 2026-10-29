@@ -42,3 +42,10 @@ artifacts/
 
 __pycache__/
 *.pyc
+
+# Local development VM assets and generated documents
+*.ova
+*.vdi
+*.vmdk
+*.vmem
+*.vmss

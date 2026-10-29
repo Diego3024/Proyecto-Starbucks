@@ -1,13 +1,9 @@
 # Reportes Starbucks para Dolibarr
 
-Módulo académico local. Organiza **21 reportes en seis dashboards**, exactamente
-como la sección 3.7 de `Informe_Starbucks_3_7_CORREGIDO_21_reportes.pdf`.
+Estado vigente: seis dashboards con 18 descriptivos conectados a la cohorte académica Perú, más Pareto y ABC operativos. Las tarjetas de dos predicciones y una simulación permanecen pendientes. El contador histórico de 21 corresponde a 18 + 3 propuestas, no a 21 reportes implementados.
 
-Las barras y cifras visibles se consultan desde los registros de esta instancia.
-Cuando un indicador requiere datos que aún no se registran, se muestra "Sin medición".
-Los enlaces
-"Abrir registro" conducen al módulo operativo relacionado.
+Instalación para el equipo: [guía de Windows con VM Linux](../../docs/equipo/GUIA_WINDOWS_VM.md). Datos y límites: [README de cohorte](../../scripts/reportes-peru/README.md). Rediseño pendiente: [acuerdo](../../docs/equipo/REDISENO_REPORTES.md).
 
-Instalación: subir el ZIP `module_starbuckskpi-1.0.2.zip` desde Configuración →
-Módulos → Instalar módulo externo, activar `StarbucksDashboards` y entrar por el
-menú superior **Reportes Starbucks**.
+En Ubuntu copiar mediante `sudo bash scripts/dev/copiar-reportes.sh /var/www/dolibarr/htdocs` desde la raíz del repositorio y activar StarbucksDashboards con su permiso. Para instalación externa crear ZIP con `python3 scripts/dev/package-reportes.py`. El SQL se importa por separado, una sola vez en la base local compatible. No descargar un ZIP antiguo ni copiar credenciales.
+
+El rediseño de tres áreas inspirado en Base44 todavía no está implementado aquí. Los gráficos actuales se consultan en la base local; no son los datos DEMO-BASE44.
