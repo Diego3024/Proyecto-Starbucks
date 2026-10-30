@@ -5,6 +5,15 @@
 .portal-back{display:flex;align-items:center;justify-content:center;flex-shrink:0;margin:14px 9px 0;padding:11px 12px;border:1px solid #e8b4af;border-radius:8px;background:#f7dfdc;color:#963f3f;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap;transition:background .18s,color .18s}
 .portal-back:hover{background:#f1cbc7;color:#7b2828}
 .portal-back:focus-visible{outline:2px solid #f1b5ae;outline-offset:3px}
+.brand .portal-brand-logo{width:44px;height:44px;object-fit:contain;flex:0 0 44px}
+.product-photo{display:block;width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;flex:0 0 44px}
+.product-cell .product-icon{width:44px;height:44px;flex:0 0 44px;padding:0;overflow:hidden;background:#fff}
+.big-product .product-icon,.big-product .product-photo{width:88px;height:88px;flex-basis:88px}
+.portal-product-cell{display:flex;align-items:center;gap:10px;min-width:150px}
+.portal-feature-image{margin:16px auto;text-align:center}
+.portal-feature-photo{display:block;width:180px;height:180px;object-fit:contain;margin:auto;border-radius:12px;background:#fff}
+.portal-record-photo{text-align:center;margin-bottom:18px}
+.portal-detail-photo{width:200px;height:180px;object-fit:contain;border-radius:12px;background:#fff}
 .sidebar{overflow-y:auto}.brand{padding-bottom:23px}.sidebar-note{margin-top:24px}
 .portal-data-note{font-size:11px;line-height:1.7;color:#687b6e;border-left:3px solid #8fc9a5;padding:9px 13px;margin:-8px 0 24px;background:#edf4ee;border-radius:0 7px 7px 0}
 @media(max-width:1100px){.breadcrumbs{display:none}.topbar{padding-left:24px;padding-right:24px}}

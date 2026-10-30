@@ -24,6 +24,18 @@ function sb_portal_table($db, $name)
     return $tables[$name];
 }
 function sb_portal_cents($value) { return $value === null ? null : (int) round((float) $value * 100); }
+function sb_portal_product_photo($ref)
+{
+    static $photos=null;
+    if($photos===null){
+        $photos=array();$file=__DIR__.'/../img/productos.json';
+        $manifest=is_file($file) ? json_decode(file_get_contents($file),true) : array();
+        foreach(($manifest['products']??array())as$r){
+            if(preg_match('/^[a-z0-9_-]+\.(png|jpg|webp)$/D',$r['file']) && is_file(__DIR__.'/../img/products/'.$r['file']))$photos[$r['ref']]=$r;
+        }
+    }
+    return isset($photos[$ref]) ? array('image'=>'img/products/'.$photos[$ref]['file'],'imageNote'=>$photos[$ref]['note']) : array('image'=>null,'imageNote'=>'Sin foto disponible');
+}
 function sb_portal_mask_email($value)
 {
     if (!is_string($value) || !filter_var($value, FILTER_VALIDATE_EMAIL)) return 'No registrado';
@@ -53,10 +65,10 @@ function sb_portal_catalog($db, $entity)
     foreach ($rows as $r) {
         $id = (string) $r['rowid']; $category = (string) $r['category_id'];
         $cost = (float)$r['pmp'] > 0 ? $r['pmp'] : ((float)$r['cost_price'] > 0 ? $r['cost_price'] : null);
-        $products[$id] = array('id'=>$id,'ref'=>$r['ref'],'name'=>$r['label'],'description'=>trim(strip_tags($r['description'] ?? '')),
+        $products[$id] = array_merge(sb_portal_product_photo($r['ref']),array('id'=>$id,'ref'=>$r['ref'],'name'=>$r['label'],'description'=>trim(strip_tags($r['description'] ?? '')),
             'category'=>$category,'categoryName'=>$names[$category] ?? 'Sin categoría','icon'=>'coffee','price'=>sb_portal_cents($r['price']),
             'cost'=>sb_portal_cents($cost),'costCents'=>sb_portal_cents($cost),'unit'=>$r['unit'],
-            'minimum'=>(float)$r['seuil_stock_alerte'],'target'=>(float)$r['desiredstock']);
+            'minimum'=>(float)$r['seuil_stock_alerte'],'target'=>(float)$r['desiredstock']));
     }
     return array('products'=>$products,'categories'=>$categories);
 }

@@ -21,6 +21,6 @@ install -d -o www-data -g www-data "$target"
 while IFS= read -r -d '' file; do
     relative="${file#"$source_dir"/}"
     install -D -o www-data -g www-data -m 0644 "$file" "$target/$relative"
-done < <(find "$source_dir" -type f \( -name '*.php' -o -name '*.css' -o -name '*.json' -o -name '*.md' -o -name '*.js' -o -name '*LICENSE*' \) -print0)
+done < <(find "$source_dir" -type f \( -name '*.php' -o -name '*.css' -o -name '*.json' -o -name '*.md' -o -name '*.js' -o -name '*.png' -o -name '*.jpg' -o -name '*.webp' -o -name '*LICENSE*' \) -print0)
 echo 'Módulo copiado; activar StarbucksDashboards y conceder permiso de consulta desde Dolibarr.'
 echo 'No se ejecutó SQL, no se borraron archivos ajenos y no se modificaron pagos.'

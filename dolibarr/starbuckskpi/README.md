@@ -1,6 +1,6 @@
 # Portal de reportes para Dolibarr
 
-Versión **2.0.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
+Versión **2.1.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
 
 | Área | Vistas |
 | --- | --- |
@@ -9,6 +9,16 @@ Versión **2.0.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior 
 | Área técnica | Pagos digitales, notificaciones, correos, consistencia |
 
 Los filtros recalculan indicadores, gráficos y tablas. El detalle permite búsqueda, orden, paginación y consulta individual. CSV/PDF respetan filtros y búsqueda; los indicadores representan la selección completa de filtros. Se puede imprimir con el estilo del reporte. Las bibliotecas y licencias están en `portal/vendor`; no se requieren CDN ni servicios externos.
+
+El logo proporcionado por el equipo se usa en las tres áreas. Los productos muestran fotos referenciales locales en rankings, tablas y detalles. `img/productos.json` relaciona las 59 referencias actuales con imágenes verificadas por SHA-256 y registra su procedencia: menú oficial para productos coincidentes e imágenes del proyecto para conceptos, packs y otros ejemplos. Algunas referencias académicas comparten una fotografía relacionada; no se presentan como una reproducción exacta. No se consultan servidores externos al abrir los reportes.
+
+Para añadir las mismas fotos a las fichas nativas de Dolibarr, ejecutar primero la validación:
+
+```bash
+php scripts/dev/instalar-fotos-productos.php /var/www/dolibarr/htdocs
+```
+
+Para instalarlas, repetir con `--apply /ruta/de/respaldo-fuera-de-web`, usando una carpeta nueva y escribible. El script conserva fotos genuinas existentes, respalda los placeholders «nophoto» antes de retirarlos y genera las miniaturas nativas. No cambia precios, stock ni documentos de venta. En otras instalaciones con referencias adicionales detiene la aplicación hasta completar sus asociaciones. La columna «Foto» se puede activar en el selector de columnas de la lista de productos.
 
 ## Fuentes y criterios
 

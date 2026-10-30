@@ -17,7 +17,7 @@
     if (window.lucide) lucide.createIcons({ attrs: { "stroke-width": 1.7 } });
   }
   function emblem() {
-    return '<svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="none" stroke="currentColor" stroke-width="1.3"/><circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width=".6" opacity=".6"/><path d="M22 28h20v10c0 7-20 7-20 0zM42 29h3a5 5 0 0 1 0 10h-3M22 45h21M27 23c-3-5 4-5 1-10M35 23c-3-5 4-5 1-10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="m16 30 2 3-2 3-2-3zm32-11 1 2 2 1-2 1-1 2-1-2-2-1 2-1z" fill="currentColor"/></svg>';
+    return '<img class="brand-mark portal-brand-logo" src="' + h.escape(SB_BOOTSTRAP.logo) + '" alt="Logo Starbucks" width="44" height="44">';
   }
   function shell() {
     var nav = SB.config.pages
@@ -378,7 +378,7 @@
         ? '<span class="rank-no">' + String(rank).padStart(2, "0") + "</span>"
         : "") +
       '<span class="product-icon">' +
-      h.icon(p.icon) +
+      h.photo(p) +
       "</span><div><strong>" +
       h.escape(p.name) +
       "</strong><small>" +
@@ -617,7 +617,7 @@
     dialog(
       "Detalle del producto",
       '<div class="big-product"><span class="product-icon">' +
-        h.icon(p.icon) +
+        h.photo(p) +
         "</span><div><h3>" +
         h.escape(p.name) +
         "</h3><p>" +

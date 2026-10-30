@@ -204,7 +204,7 @@
               "<tr><td>" +
               h.dateLabel(r.date) +
               "</td><td>" +
-              h.escape(p ? p.name : r.productName) +
+              '<span class="portal-product-cell">' + (p ? h.photo(p) : "") + "<span>" + h.escape(p ? p.name : r.productName) + "</span></span>" +
               '</td><td class="right num">' +
               h.moneyFull(r.net) +
               "</td></tr>"

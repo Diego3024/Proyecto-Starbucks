@@ -83,10 +83,8 @@
       '<section class="card featured-product"><div class="feature-kicker">' +
       h.icon("sparkles") +
       "Producto destacado</div>" +
-      (leader && leader.category !== "hot"
-        ? '<div class="coffee-art product-illustration">' +
-          h.icon(leader.icon) +
-          "</div>"
+      (leader
+        ? '<div class="portal-feature-image">' + h.photo(leader, "portal-feature-photo") + "</div>"
         : coffeeArt()) +
       "<h2>" +
       (leader ? h.escape(leader.name) : "Sin ventas") +

@@ -47,3 +47,10 @@ test('CSV exports keep criteria, escape delimiters and neutralize spreadsheet fo
     assert.match(csv,/Criterios/);assert.match(csv,/'=SUM/);assert.match(csv,/"A;B""C"/);
   }
 });
+test('Product photos preserve product labels as escaped text',()=>{
+  const {c}=templates('direccion');c.SB_BOOTSTRAP.moduleRoot='/dolibarr/custom/starbuckskpi';
+  const photo=c.SB.h.photo({name:'Café "especial" <nuevo>',image:'img/products/latte.png'});
+  assert.match(photo,/src="\/dolibarr\/custom\/starbuckskpi\/img\/products\/latte.png"/);
+  assert.match(photo,/alt="Café &quot;especial&quot; &lt;nuevo&gt;"/);
+  assert.match(photo,/loading="lazy"/);
+});

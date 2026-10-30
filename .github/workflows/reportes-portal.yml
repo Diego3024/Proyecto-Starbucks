@@ -6,6 +6,7 @@ on:
       - 'tests/reportes/**'
       - 'scripts/dev/copiar-reportes.sh'
       - 'scripts/dev/package-reportes.py'
+      - 'scripts/dev/instalar-fotos-productos.php'
       - 'scripts/reportes-peru/instalar_modulo.sh'
       - '.gitattributes'
       - '.github/workflows/reportes-portal.yml'
@@ -16,6 +17,7 @@ on:
       - 'tests/reportes/**'
       - 'scripts/dev/copiar-reportes.sh'
       - 'scripts/dev/package-reportes.py'
+      - 'scripts/dev/instalar-fotos-productos.php'
       - 'scripts/reportes-peru/instalar_modulo.sh'
       - '.gitattributes'
       - '.github/workflows/reportes-portal.yml'
@@ -30,7 +32,7 @@ jobs:
         with:
           node-version: '24'
       - name: Sintaxis PHP 8.3
-        run: docker run --rm -v "$PWD:/app:ro" -w /app php:8.3-cli sh -c 'find dolibarr/starbuckskpi tests/reportes -name "*.php" -print0 | xargs -0 -n1 php -l'
+        run: docker run --rm -v "$PWD:/app:ro" -w /app php:8.3-cli sh -c 'find dolibarr/starbuckskpi tests/reportes scripts/dev -name "*.php" -print0 | xargs -0 -n1 php -l'
       - name: Adaptador de datos sin conexión ni escrituras
         run: docker run --rm -v "$PWD:/app:ro" -w /app php:8.3-cli php tests/reportes/adapter.test.php
       - name: Instaladores y paquete portable

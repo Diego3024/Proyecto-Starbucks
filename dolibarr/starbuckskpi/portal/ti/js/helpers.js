@@ -60,6 +60,14 @@
       ' aria-hidden="true"></i>'
     );
   }
+  function photo(product, className) {
+    var p = product || {};
+    if (!p.image) return icon(p.icon || "coffee");
+    return '<img class="' + escape(className || "product-photo") + '" src="' +
+      escape((SB_BOOTSTRAP.moduleRoot || "") + "/" + p.image) + '" alt="' +
+      escape(p.name || "Producto") + '" title="' + escape(p.imageNote || "Foto referencial") +
+      '" loading="lazy" decoding="async">';
+  }
   function pct(value) {
     return value == null || !Number.isFinite(value) ? "Sin medición" : percent.format(value);
   }
@@ -80,6 +88,7 @@
     previous: previous,
     change: change,
     icon: icon,
+    photo: photo,
     compact: function (n) {
       return (
         "S/ " +

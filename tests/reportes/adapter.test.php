@@ -45,3 +45,6 @@ expectPortal(strpos(json_encode($data),'private ')===false,'Provider and SMTP re
 expectPortal($data['notifications'][0]['environment']==='production','Unique provider reference links event environment');
 expectPortal($data['notifications'][1]['environment']==='unknown','Ambiguous provider reference does not attribute another environment');
 echo "PASS technical adapter fixtures\n";
+expectPortal(sb_portal_product_photo('DEMO-CAP')['image']!==null,'Academic product has a local reference photo');
+expectPortal(sb_portal_product_photo('SB-COLD-LATTE')['image']==='img/products/latte-helado.png','Iced latte uses its own iced product photo');
+expectPortal(sb_portal_product_photo('../../conf')['image']===null,'Unknown reference cannot resolve an arbitrary photo path');

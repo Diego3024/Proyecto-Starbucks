@@ -177,7 +177,11 @@
         ? function (r) {
             return format(r[key], r);
           }
-        : undefined,
+        : key === "productName" ? function (r) {
+            var p = SB.data.products.find(p => p.id === r.product);
+            return '<span class="portal-product-cell">' + (p ? h.photo(p) : "") +
+              '<span>' + h.escape(r.productName) + '</span></span>';
+          } : undefined,
     };
   }
   function ref(v) {
