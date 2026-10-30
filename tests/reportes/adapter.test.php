@@ -68,7 +68,7 @@ expectPortal($collections[0]['differenceCents']===null&&$collections[0]['status'
 expectPortal($collections[1]['warehouse']==='0','Unattributed payment remains unattributed');
 echo "PASS collections adapter fixtures\n";
 require_once __DIR__.'/../../dolibarr/starbuckskpi/lib/portal-tecnica.php';
-expectPortal(sb_ti_academic('SBJAN2026V1')&&!sb_ti_academic('SBPAYPROD'),'Only known academic cohort markers imply academic data');
+expectPortal(sb_ti_academic('SBJAN2026V1')&&sb_ti_academic('SBJUL2026V1')&&!sb_ti_academic('SBPAYPROD'),'Only known academic cohort markers imply academic data');
 $invoice=array('total_ttc'=>'118.00','total_ht'=>'100.00','total_tva'=>'18.00','assigned'=>'0','line_gross'=>'118.00','line_net'=>'100.00','line_tax'=>'18.00','line_count'=>2,'paye'=>0);
 expectPortal(sb_ti_invoice_state($invoice)==='pending_balance','Unpaid invoice is a commercial balance rather than a technical error');
 expectPortal(sb_ti_invoice_state(array_merge($invoice,array('assigned'=>'59')))==='pending_balance','Partial payment remains a legitimate pending balance');
