@@ -40,6 +40,11 @@ check(C.web(C.context('2025-01-01', '2026-10-23', 0, 'TIENDA')).aplica === false
 const tarde = C.table('web_pedidos').find(p => p.fuente === 'sim' && p.aprobado_en && p.aprobado_en.slice(0, 10) > p.creado_en.slice(0, 10));
 check(!tarde || C.estadoAl(tarde, Date.UTC(+tarde.creado_en.slice(0, 4), +tarde.creado_en.slice(5, 7) - 1, +tarde.creado_en.slice(8, 10), 23, 59, 59)) === 'PENDIENTE', 'Estado web reconstruido a un corte anterior');
 
+const PP = ref.potenciales, pt = C.potenciales(C.context('2026-09-24', '2026-10-23', 0)), lim = C.potenciales(C.context('2026-09-24', '2026-10-23', 0, '', 'anterior', 'sim', 'PE-LIM'));
+check(pt.potenciales.length === +PP.total && pt.caliente === +PP.calientes && near(pt.monto_sin_pagar, PP.monto, 0.01), `24 potenciales igual a SQL: ${PP.total} (${PP.calientes} calientes, S/ ${PP.monto} sin pagar)`, [pt.potenciales.length, pt.caliente, pt.monto_sin_pagar]);
+check(lim.potenciales.length === +PP.lima && lim.potenciales.every(f => f.local_code === 'PE-LIM'), `Filtro local Lima: ${PP.lima} potenciales`, lim.potenciales.length);
+check(C.web(C.context('2025-01-01', '2026-10-23', 0, '', 'anterior', 'sim', 'PE-AYA')).total === +PP.pedidos_ayacucho, `Filtro local Ayacucho en pedidos web: ${PP.pedidos_ayacucho}`);
+check(C.potenciales(C.context('2025-01-01', '2026-10-23', 0, 'TIENDA')).aplica === false, '24 con canal Tienda: no aplica');
 const vacio = C.context('2027-01-01', '2027-01-05', 0);
 check(C.ventas(vacio).transacciones === 0 && C.ventas(vacio).ticket_neto_ht === null && C.disponibilidad(vacio).disponibilidad_pct === null, 'Período sin datos: cero ventas y sin medición (no 100 %)');
 const anio = C.previous(C.context('2026-01-01', '2026-03-31', 0, '', 'anio'));
@@ -47,8 +52,8 @@ check(anio.from === '2025-01-01' && anio.to === '2025-03-31', 'Comparar con el m
 
 // Todos los reportes y portadas sin errores ni textos indefinidos en varios contextos.
 let n = 0, malos = 0;
-for (const sede of [0, 1, 4]) for (const canal of ['', 'WEB', 'DELIVERY']) for (const [a, b] of [['2026-09-24', '2026-10-23'], ['2025-01-01', '2026-10-23'], ['2025-03-01', '2025-03-31'], ['2027-01-01', '2027-01-03']]) for (const web of ['sim', 'real']) {
-  const c = C.context(a, b, sede, canal, 'anio', web), p = C.previous(c);
+for (const sede of [0, 1, 4]) for (const canal of ['', 'WEB', 'DELIVERY']) for (const [a, b] of [['2026-09-24', '2026-10-23'], ['2025-01-01', '2026-10-23'], ['2025-03-01', '2025-03-31'], ['2027-01-01', '2027-01-03']]) for (const web of ['sim', 'real']) for (const local of ['', 'PE-AYA']) {
+  const c = C.context(a, b, sede, canal, 'anio', web, local), p = C.previous(c);
   for (const A of K.AREAS) {
     const txt = JSON.stringify([A.kpis(c, p), A.lectura(c, p), A.charts(c, p)]);
     if (/undefined|NaN/.test(txt)) { malos++; console.log('  revisar portada', A.key, a, b, sede, canal, web); }
@@ -57,5 +62,5 @@ for (const sede of [0, 1, 4]) for (const canal of ['', 'WEB', 'DELIVERY']) for (
 }
 const f = C.pronostico(0, '', '2026-10-23', 'venta_neta_ht', 14);
 check(Object.keys(f.prueba).length === 3 && f.total > 0, `Pronóstico: 3 métodos probados (elegido ${f.metodo}, error ${f.prueba[f.metodo].mape.toFixed(1)} %)`);
-check(malos === 0, `${n} reportes calculados en 144 combinaciones de filtros sin valores indefinidos`, malos);
+check(malos === 0, `${n} reportes calculados en 288 combinaciones de filtros sin valores indefinidos`, malos);
 process.exit(fail ? 1 : 0);

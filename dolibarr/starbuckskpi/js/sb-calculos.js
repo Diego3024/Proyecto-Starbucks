@@ -1,7 +1,7 @@
 /*
  * Cálculos del dashboard de reportes (reportes.php). Sin DOM: se prueba con Node (prototipos/dashboard-reportes/pruebas).
  * Replica las fórmulas de lib/peru.php, lib/peru-views.json, lib/pareto.php y lib/abc.php sobre window.SB_DATASET
- * (lib/reportes-datos.php). Contexto = parámetros GET: desde, hasta, sede (0 = todas), canal, comparar, web.
+ * (lib/reportes-datos.php). Contexto = parámetros GET: desde, hasta, sede (0 = todas), canal, comparar, web, local (departamento web).
  * Los porcentajes consolidados suman numeradores y denominadores; nunca se promedian sedes.
  */
 (function (root) {
@@ -41,17 +41,17 @@
   }
 
   const CANALES = ['TIENDA', 'RECOJO', 'DELIVERY', 'WEB'];
-  function context(desde, hasta, sede, canal, comparar, web) {
+  function context(desde, hasta, sede, canal, comparar, web, local) {
     const meta = ds().meta;
     let from = desde || addDays(meta.hasta, -29), to = hasta || meta.hasta, error = '';
     if (from > to || daysBetween(from, to) > 800) { error = 'El período debe ser válido y abarcar como máximo 800 días.'; from = addDays(meta.hasta, -29); to = meta.hasta; }
     const branch = +sede || 0, end = addDays(to, 1);
     return { from, to, end, branch, canal: CANALES.includes(canal) ? canal : '', comparar: comparar === 'anio' ? 'anio' : 'anterior', web: web === 'real' ? 'real' : 'sim',
-      error, days: daysBetween(from, end), endMs: ms(end), cutoffMs: ms(end) - 1000, stock_date: meta.stock_date };
+      local: /^[A-Z]{2}-[A-Z]{2,5}$/.test(local || '') ? local : '', error, days: daysBetween(from, end), endMs: ms(end), cutoffMs: ms(end) - 1000, stock_date: meta.stock_date };
   }
   function previous(c) { // período anterior de igual duración, o las mismas fechas del año anterior
     const p = c.comparar === 'anio' ? [addYears(c.from, -1), addYears(c.to, -1)] : [addDays(c.from, -c.days), addDays(c.from, -1)];
-    return context(p[0], p[1], c.branch, c.canal, c.comparar, c.web);
+    return context(p[0], p[1], c.branch, c.canal, c.comparar, c.web, c.local);
   }
   const inScope = (r, c) => !c.branch || r.sede_id === c.branch;
   const inCanal = (r, c) => !c.canal || r.canal === c.canal;
@@ -221,7 +221,7 @@
   const t2 = v => (v ? ms(v) : null);
   function webBase(c) {
     if (c.canal && c.canal !== 'WEB') return null; // no aplica a otros canales
-    return table('web_pedidos').filter(p => p.fuente === c.web && (!c.branch || p.sede_id === c.branch));
+    return table('web_pedidos').filter(p => p.fuente === c.web && (!c.branch || p.sede_id === c.branch) && (!c.local || p.local_code === c.local));
   }
   function estadoAl(p, cut) {
     if (t2(p.aprobado_en) != null && t2(p.aprobado_en) <= cut) return t2(p.sincronizado_en) != null && t2(p.sincronizado_en) <= cut && p.fk_facture ? 'INTEGRADO' : 'SIN_SINCRONIZAR';
@@ -255,7 +255,8 @@
     const embudo = [['Pedidos creados', creados.length], ['Pago aprobado', pagados.length], ['Pedido y factura en Dolibarr', integrados.length],
       ['Stock descontado', integrados.filter(p => p.stock_descontado).length], ['Comprobante generado', conComp.length], ['Correo enviado', conCorreo.length]];
     // 23 · incidencias y comprobantes
-    const inc = table('web_incidencias').filter(i => i.fuente === c.web && (!c.branch || i.sede_id === c.branch));
+    const localDe = c.local ? new Map(table('web_pedidos').filter(p => p.fuente === c.web).map(p => [p.id, p.local_code])) : null;
+    const inc = table('web_incidencias').filter(i => i.fuente === c.web && (!c.branch || i.sede_id === c.branch) && (!localDe || localDe.get(i.fk_pedido) === c.local));
     const incPer = inc.filter(i => t2(i.abierta_en) >= a && t2(i.abierta_en) < c.endMs).map(i => Object.assign({}, i, { cerrada: i.cerrada_en && t2(i.cerrada_en) < c.endMs }));
     const abiertasCorte = inc.filter(i => t2(i.abierta_en) < c.endMs && (!i.cerrada_en || t2(i.cerrada_en) >= c.endMs)).map(i => Object.assign({}, i, { horas: (ahora - t2(i.abierta_en)) / 36e5 }));
     const porTipo = Object.entries(groupBy(incPer, 'tipo')).map(([k, g]) => ({ tipo: k, incidencias: g.length, cerradas: g.filter(i => i.cerrada).length,
@@ -272,6 +273,44 @@
       integrados: integrados.length, integrados_pct: ratio(integrados.length, pagados.length), sync_mediana_s: median(sinc), sync_lentas: sinc.filter(s => s > 300).length,
       pendientes_corte: pendCorte, embudo, incidencias: incPer, abiertas_corte: abiertasCorte, porTipo, incSerie,
       resolucion_media_h: mean(incPer.filter(i => i.cerrada).map(i => (t2(i.cerrada_en) - t2(i.abierta_en)) / 36e5)), comprobantes_pendientes: compPend, correos_pendientes: correoPend };
+  }
+
+  // ---------- 24 · Clientes potenciales de la tienda web ----------
+  // Potencial = persona registrada en la web (o comprador real sin compra pagada) que al corte todavía no tiene una compra pagada.
+  // Caliente: intentó comprar en los últimos 30 días. Tibio: intentó hace 31–90 días, o se registró hace ≤ 60 días sin pedido. Frío: el resto.
+  function potenciales(c) {
+    if (c.canal && c.canal !== 'WEB') return { aplica: false };
+    const real = c.web === 'real', locs = Object.fromEntries(table('locales').map(l => [l.code, l]));
+    const sedeDe = code => (locs[code] ? locs[code].sede_id : 0);
+    const peds = table('web_pedidos').filter(p => p.fuente === c.web);
+    const ahora = real ? Math.max(0, ...peds.map(p => t2(p.creado_en))) + 1000 : c.cutoffMs, a = real ? -Infinity : ms(c.from), fin = real ? Infinity : c.endMs;
+    const porCliente = groupBy(peds.filter(p => t2(p.creado_en) <= ahora), 'cliente_id');
+    const regs = table('web_registros').filter(r => r.fuente === c.web && t2(r.registrado_en) <= ahora && (!c.branch || sedeDe(r.local_code) === c.branch) && (!c.local || r.local_code === c.local));
+    const MOTIVO = { RECHAZADO: 'Pago rechazado', EXPIRADO: 'Abandonó el pago', CANCELADO: 'Canceló el pedido', PENDIENTE: 'Pago pendiente' };
+    const filas = regs.map(r => {
+      const ps = (porCliente[r.cliente_id] || []).map(p => Object.assign({}, p, { al: estadoAl(p, ahora) }));
+      const pagados = ps.filter(p => p.al === 'INTEGRADO' || p.al === 'SIN_SINCRONIZAR'), sin = ps.filter(p => !(p.al === 'INTEGRADO' || p.al === 'SIN_SINCRONIZAR'));
+      const ultimo = sin.length ? sin.reduce((x, y) => (x.creado_en > y.creado_en ? x : y)) : null;
+      const dias = ultimo ? (ahora - t2(ultimo.creado_en)) / DAY : null, diasReg = (ahora - t2(r.registrado_en)) / DAY;
+      const segmento = pagados.length ? (pagados.length === 1 ? 'UNA_COMPRA' : 'CLIENTE') : (dias != null && dias <= 30 ? 'CALIENTE' : ((dias != null && dias <= 90) || (dias == null && diasReg <= 60) ? 'TIBIO' : 'FRIO'));
+      return { cliente_id: r.cliente_id, local_code: r.local_code || '', origen: r.origen, registrado_en: r.registrado_en, acepta_promos: r.acepta_promos, pedidos: ps.length, pagados: pagados.length,
+        sin_pagar: sin.length, monto_sin_pagar: sum(sin, 'monto_ttc'), ultimo_intento: ultimo ? ultimo.creado_en : null, dias_ultimo: dias, motivo: ultimo ? MOTIVO[ultimo.al] || 'Sin pago' : 'Sin pedido', segmento,
+        en_periodo: t2(r.registrado_en) >= a && t2(r.registrado_en) < fin };
+    });
+    const pot = filas.filter(f => ['CALIENTE', 'TIBIO', 'FRIO'].includes(f.segmento));
+    const cuenta = k => pot.filter(f => f.segmento === k).length;
+    const periodo = filas.filter(f => f.en_periodo);
+    const porOrigen = Object.entries(groupBy(periodo, 'origen')).map(([o, g]) => ({ origen: o, registrados: g.length, compraron: g.filter(f => f.pagados > 0).length }))
+      .map(x => Object.assign(x, { conversion_pct: ratio(x.compraron, x.registrados) })).sort((x, y) => y.registrados - x.registrados);
+    const porLocal = Object.entries(groupBy(pot, f => f.local_code || '')).map(([l, g]) => ({ local_code: l, potenciales: g.length, caliente: g.filter(f => f.segmento === 'CALIENTE').length,
+      tibio: g.filter(f => f.segmento === 'TIBIO').length, frio: g.filter(f => f.segmento === 'FRIO').length, monto: sum(g, 'monto_sin_pagar') }))
+      .map(x => Object.assign(x, { activos: x.caliente + x.tibio })).sort((x, y) => y.activos - x.activos || y.potenciales - x.potenciales);
+    const orden = { CALIENTE: 0, TIBIO: 1, FRIO: 2 };
+    return { aplica: true, real, potenciales: pot.sort((x, y) => orden[x.segmento] - orden[y.segmento] || (x.dias_ultimo ?? 1e9) - (y.dias_ultimo ?? 1e9)),
+      caliente: cuenta('CALIENTE'), tibio: cuenta('TIBIO'), frio: cuenta('FRIO'), una_compra: filas.filter(f => f.segmento === 'UNA_COMPRA').length,
+      monto_sin_pagar: sum(pot, 'monto_sin_pagar'), rechazados_calientes: pot.filter(f => f.segmento === 'CALIENTE' && f.motivo === 'Pago rechazado').length,
+      registrados_periodo: periodo.length, con_pedido_periodo: periodo.filter(f => f.pedidos > 0).length, compraron_periodo: periodo.filter(f => f.pagados > 0).length,
+      conversion_pct: ratio(periodo.filter(f => f.pagados > 0).length, periodo.length), porOrigen, porLocal, locales: table('locales').length };
   }
 
   // Pareto mensual y ABC: alcance del módulo (todas las facturas válidas y productos físicos de la entidad).
@@ -383,6 +422,6 @@
     return { base: { venta_neta_ht: base.venta_neta_ht, contribucion_ht: base.contribucion_ht, transacciones: base.transacciones }, porCanal, venta_neta_ht: sum(porCanal, 'neto'), contribucion_ht: sum(porCanal, 'contribucion') };
   }
 
-  root.SBCalc = { context, previous, ventas, categorias, recurrencia, stock, quiebres, mermas, compras, capacidad, reclamos, satisfaccion, disponibilidad, alertas, web, estadoAl,
+  root.SBCalc = { context, previous, ventas, categorias, recurrencia, stock, quiebres, mermas, compras, capacidad, reclamos, satisfaccion, disponibilidad, alertas, web, estadoAl, potenciales,
     pareto, abc, pronostico, coberturaStock, abandono, escenario, table, reset, addDays, addYears, daysBetween, isoWeek, ratio, mean, CANALES };
 })(typeof window !== 'undefined' ? window : globalThis);

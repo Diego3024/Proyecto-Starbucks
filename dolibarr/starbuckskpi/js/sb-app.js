@@ -15,7 +15,7 @@
 
   const q = new URLSearchParams(location.search);
   const state = { desde: q.get('desde') || C.addDays(meta.hasta, -29), hasta: q.get('hasta') || meta.hasta, sede: +q.get('sede') || 0, area: q.get('area') || 'direccion',
-    canal: q.get('canal') || '', comparar: q.get('comparar') || 'anterior', web: q.get('web') || 'sim' };
+    canal: q.get('canal') || '', comparar: q.get('comparar') || 'anterior', web: q.get('web') || 'sim', local: q.get('local') || '' };
 
   // ---------- filtros ----------
   const sel = $('#f-sede');
@@ -38,13 +38,15 @@
     else { state.hasta = meta.hasta; state.desde = clip(C.addDays(meta.hasta, -(+v - 1))); }
     preset.value = ''; render();
   });
-  const fCanal = $('#f-canal'), fComp = $('#f-comparar'), fWeb = $('#f-web');
-  function syncForm() { $('#f-desde').value = state.desde; $('#f-hasta').value = state.hasta; sel.value = state.sede; fCanal.value = state.canal; fComp.value = state.comparar; fWeb.value = state.web; }
+  const fCanal = $('#f-canal'), fComp = $('#f-comparar'), fWeb = $('#f-web'), fLocal = $('#f-local');
+  if (fLocal) for (const l of C.table('locales').filter(x => x.active)) fLocal.insertAdjacentHTML('beforeend', `<option value="${esc(l.code)}">${esc(l.label)}</option>`);
+  function syncForm() { $('#f-desde').value = state.desde; $('#f-hasta').value = state.hasta; sel.value = state.sede; fCanal.value = state.canal; fComp.value = state.comparar; fWeb.value = state.web; if (fLocal) fLocal.value = state.local; }
   $('#sb-filters').addEventListener('submit', e => { e.preventDefault(); state.desde = $('#f-desde').value; state.hasta = $('#f-hasta').value; render(); });
   sel.addEventListener('change', () => { state.sede = +sel.value; render(); });
   fCanal.addEventListener('change', () => { state.canal = fCanal.value; render(); });
   fComp.addEventListener('change', () => { state.comparar = fComp.value; render(); });
   fWeb.addEventListener('change', () => { state.web = fWeb.value; render(); });
+  if (fLocal) fLocal.addEventListener('change', () => { state.local = fLocal.value; render(); });
 
   // ---------- pestañas ----------
   $('#sb-tabs').innerHTML = TABS.map((t, i) => `<button type="button" role="tab" class="sb-tab" id="tab-${t.key}" data-area="${t.key}" aria-controls="sb-view"><b>${i < 3 ? (i + 1) + ' · ' : ''}${esc(t.titulo)}</b><small>${esc(t.sub)}</small></button>`).join('');
@@ -57,7 +59,7 @@
 
   // ---------- gráficos: Chart.js 3.7.1, la versión incluida en Dolibarr 24 (includes/nnnick/chartjs) ----------
   function chart(canvas, spec) {
-    const fmt = FMT[spec.fmt] || FMT.n, horizontal = spec.type === 'hbar', single = spec.series.length === 1;
+    const fmt = FMT[spec.fmt] || FMT.n, horizontal = spec.type === 'hbar' || !!spec.horizontal, single = spec.series.length === 1;
     const ds = spec.series.map((s, i) => {
       const color = s.color || ['#0b6747', '#eb6834', '#1baf7a'][i];
       const base = { label: s.label, data: s.data, borderRadius: 4, borderSkipped: false };
@@ -177,7 +179,7 @@
           <p class="sb-note">Regla: un cliente con 3 o más compras está en riesgo <b>alto</b> si lleva más del doble de su intervalo habitual sin comprar (y al menos 14 días), y <b>medio</b> si lleva más de 1,5 veces (y al menos 7 días).</p>
           <div class="sb-mini"><div><b>${ab.alto}</b><span>riesgo alto</span></div><div><b>${ab.medio}</b><span>riesgo medio</span></div><div><b>${ab.bajo}</b><span>riesgo bajo</span></div></div>
           <p class="sb-note">Se evalúan los clientes que compraron en los últimos 180 días; ${ab.perdidos} clientes que no compran hace más tiempo ya se consideran perdidos y no se cuentan aquí.</p>
-          <p><b>Prueba de la regla.</b> Aplicada al ${F.date(val.corte)}, marcó ${val.marcados} clientes en riesgo; de ellos ${val.marcados_no_volvieron} no volvieron en los 30 días siguientes. De los ${val.no_marcados} que consideró seguros, ${val.no_marcados_no_volvieron} no volvieron.</p>
+          <p><b>Prueba de la regla.</b> Aplicada al ${F.date(val.corte)}, marcó ${val.marcados} ${val.marcados === 1 ? 'cliente' : 'clientes'} en riesgo; de ellos ${val.marcados_no_volvieron} no ${val.marcados_no_volvieron === 1 ? 'volvió' : 'volvieron'} en los 30 días siguientes. De los ${val.no_marcados} que consideró seguros, ${val.no_marcados_no_volvieron} no ${val.no_marcados_no_volvieron === 1 ? 'volvió' : 'volvieron'}.</p>
           <p><b>Qué deducimos.</b> ${ab.alto + ab.medio ? `Hay ${ab.alto + ab.medio} clientes para contactar con una acción acotada (por ejemplo, un cupón) y medir si vuelven.${val.marcados ? ` En la prueba, ${F.pct(C.ratio(val.marcados_no_volvieron, val.marcados), 0)} de los marcados efectivamente no volvió, frente a ${F.pct(C.ratio(val.no_marcados_no_volvieron, val.no_marcados), 0)} de los no marcados: la regla separa bien a quienes se van.` : ''}` : 'Hoy ningún cliente muestra señales de abandono: todos compran a su ritmo habitual.'}</p>
           <p class="sb-decision"><b>Uso sugerido:</b> ${esc(K.DECISION['3.7.4.2'])}</p>
           ${tableHtml(tablesP.riesgo)}</div>
@@ -236,23 +238,24 @@
         <dt>CSAT</dt><dd>Respuestas con nota 4 o 5 ÷ respuestas recibidas.</dd>
         <dt>Pareto</dt><dd>Ordena productos de más a menos vendidos para ver cuántos explican el 80 % de las unidades.</dd>
         <dt>ABC</dt><dd>A = productos que suman ~80 % del valor, B el siguiente 15 %, C el resto. Sirve para decidir cuánto control dar a cada producto.</dd>
+        <dt>Cliente potencial</dt><dd>Persona registrada en la tienda web que todavía no tiene una compra pagada. Caliente si intentó comprar en los últimos 30 días, tibio si fue hace 31–90 días o se registró hace poco, frío el resto.</dd>
         <dt>Disponibilidad</dt><dd>Tiempo en que el sistema respondió ÷ tiempo observado.</dd>
         <dt>Semáforo</dt><dd>Verde en meta, ámbar bajo meta, rojo crítico. Las metas son propuestas para que el grupo las apruebe: ${esc(Object.values(K.METAS).map(m => m.texto).join(' · '))}.</dd>
       </dl></section>
       <section class="sb-card" style="margin-top:14px"><h3>De dónde salen los datos</h3>
         <p>Cohorte académica <b>${esc(meta.lote)}</b> con su extensión 2025–2026: 6 sedes ficticias, ${F.date(meta.desde)}–${F.date(meta.hasta)}, consultada en modo lectura el ${esc(meta.generado.slice(0, 16).replace('T', ' '))}. ${esc(meta.aviso)} Las facturas sintéticas no tienen pago. Stock y lotes son saldos actuales. Pareto y ABC usan todas las facturas válidas de la entidad, como en el módulo.</p>
-        <p><b>Filtros.</b> Fechas (hasta 800 días) o un acceso rápido por mes o año; sede; canal (Tienda, Recojo, Delivery, Web: afecta ventas, entregas, clientes, satisfacción y reclamos, no el stock ni las compras); comparación con el período anterior o con el mismo período del año anterior; y la fuente de los reportes web: simulación académica u operación real de la tienda.</p>
-        <p>Cada reporte conserva su ID y su vista SQL (<code>sbpe_r_*</code>); los reportes 21–23 leen <code>sbpe_web_*</code> o, en «Operación real», <code>llx_demomercadopago_sale</code> sin datos personales. Las consultas son de solo lectura.</p></section>`;
+        <p><b>Filtros.</b> Fechas (hasta 800 días) o un acceso rápido por mes o año; sede; canal (Tienda, Recojo, Delivery, Web: afecta ventas, entregas, clientes, satisfacción y reclamos, no el stock ni las compras); comparación con el período anterior o con el mismo período del año anterior; el local web (departamento elegido al comprar en la tienda) y la fuente de los reportes web: simulación académica u operación real de la tienda.</p>
+        <p>Cada reporte conserva su ID y su vista SQL (<code>sbpe_r_*</code>); los reportes 21–24 leen <code>sbpe_web_*</code> (con el local que eligió el comprador) o, en «Operación real», <code>llx_demomercadopago_sale</code> sin datos personales. Las consultas son de solo lectura.</p></section>`;
   }
 
   function render() {
     charts.splice(0).forEach(ch => ch.destroy());
-    const c = C.context(state.desde, state.hasta, state.sede, state.canal, state.comparar, state.web), p = C.previous(c);
+    const c = C.context(state.desde, state.hasta, state.sede, state.canal, state.comparar, state.web, state.local), p = C.previous(c);
     state.desde = c.from; state.hasta = c.to; syncForm();
-    const u = new URLSearchParams(location.search); Object.entries({ desde: state.desde, hasta: state.hasta, sede: state.sede, canal: state.canal, comparar: state.comparar, web: state.web, area: state.area }).forEach(([k, v]) => u.set(k, v));
+    const u = new URLSearchParams(location.search); Object.entries({ desde: state.desde, hasta: state.hasta, sede: state.sede, canal: state.canal, comparar: state.comparar, web: state.web, local: state.local, area: state.area }).forEach(([k, v]) => u.set(k, v));
     history.replaceState(null, '', '?' + u);
     TABS.forEach(t => $('#tab-' + t.key).setAttribute('aria-selected', String(t.key === state.area)));
-    $('#sb-context').innerHTML = (c.error ? `<span class="sb-error">${esc(c.error)}</span> ` : '') + `Período: <b>${F.date(c.from)} – ${F.date(c.to)}</b> (${c.days} días) · ${state.sede ? 'Sede ' + esc(F.sede(state.sede)) : 'Todas las sedes'} · ${c.canal ? 'Canal ' + esc(F.canal(c.canal)) : 'Todos los canales'} · comparado con ${F.date(p.from)} – ${F.date(p.to)}${c.comparar === 'anio' ? ' (año anterior)' : ''} · datos web: ${c.web === 'real' ? 'operación real' : 'simulación'} · PEN, sin IGV.`;
+    $('#sb-context').innerHTML = (c.error ? `<span class="sb-error">${esc(c.error)}</span> ` : '') + `Período: <b>${F.date(c.from)} – ${F.date(c.to)}</b> (${c.days} días) · ${state.sede ? 'Sede ' + esc(F.sede(state.sede)) : 'Todas las sedes'} · ${c.canal ? 'Canal ' + esc(F.canal(c.canal)) : 'Todos los canales'} · comparado con ${F.date(p.from)} – ${F.date(p.to)}${c.comparar === 'anio' ? ' (año anterior)' : ''} · datos web: ${c.web === 'real' ? 'operación real' : 'simulación'}${c.local ? ' · local web ' + esc(F.local(c.local)) : ''} · PEN, sin IGV.`;
     $('#sb-badge').textContent = 'Datos sintéticos · ' + F.date(meta.desde) + ' – ' + F.date(meta.hasta);
     if (state.area === 'predictivo') predictiveView(c);
     else if (state.area === 'guia') guideView();

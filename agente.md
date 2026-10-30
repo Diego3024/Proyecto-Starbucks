@@ -2,6 +2,24 @@
 
 **Actualizado: 29 de octubre de 2026, America/Lima.** Versión personalizada para compañeros que instalarán Ubuntu en una máquina virtual sobre sus propios dispositivos. No incluye configuración privada, contraseñas ni respaldos operativos. Las rutas de ejemplo deben adaptarse al equipo de cada integrante.
 
+## 12. Avance del 30/10/2026 (leer antes de las secciones históricas)
+
+**Estado Git:** commit **local** con el trabajo del 30/10, **no subido** (el usuario pidió mantener todo en local). `origin/main` = 86ae676. El compañero subió dos ramas nuevas: `origin/datos/enero-2026` y `origin/reportes/diseno-tres-areas`; traerlas/revisarlas sin pisar `main` local ni hacer push sin permiso.
+
+**Instalado en Dolibarr (laptop):** módulo starbuckskpi v1.2.0 (instalar con `sudo bash scripts/reportes-peru/instalar_modulo.sh`; respaldos en /var/backups/starbuckskpi-20261030-*) y puente demomercadopago con local (`sudo sh dolibarr/demomercadopago/instalar_locales.sh`; respaldo /var/backups/demomercadopago-20261030-153611.tar.gz). Pendiente reinstalar solo para llevar una corrección de texto (`intentó/intentaron` en el reporte 24).
+
+**Hecho el 30/10:**
+- Local de atención en la venta web: tabla `llx_demomp_local` (25 departamentos, ISO 3166-2:PE, con sede que atiende), columna opcional `llx_demomp_web_cart.local_code`, selector en el checkout de la tienda Node (typecheck y build OK), puente guarda el local y lo anota en el pedido. Opcional para el puente: la tienda publicada que no lo envía sigue igual. Prueba: pedido de prueba PE-AYA guardado y cancelado; local inválido → 422; `tests/bridge_integration.py` 12/12 sin cobro.
+- Página Dolibarr **Reportes Starbucks → Locales de la tienda web** (`locales.php`): lista con pedidos reales/simulados; altas, cambios y desactivación solo administradores (token CSRF).
+- **Reporte 24 · Clientes potenciales (web)** en Alta dirección: total y por local, caliente/tibio/frío, origen, motivo, monto sin pagar y acción que respeta el consentimiento. Filtro «Local web» para 21–24. Al corte: 224 potenciales (16 calientes, 40 tibios, 168 fríos), S/ 7.282,54 sin pagar.
+- Datos EXT2526P cargados por MariaDB (respaldo previo runtime/backups/dolibarr-antes-locales-y-potenciales-20261029-215124.sql.gz): 220 prospectos (`llx_societe.client=2`, DEMO-P###), 478 registros `sbpe_web_registro`, 160 pedidos web sin pago, local en todos los pedidos simulados. Reversión en runtime/extension-2025-2026/06_revertir_potenciales_web.sql. No repetir.
+- Textos: semanas «Sem. dd/mm», meses «oct 2026», fechas dd/mm/aaaa, códigos internos y concordancia singular/plural corregidos. Detector `prototipos/dashboard-reportes/pruebas/revisar_textos.cjs` sin hallazgos; `verificar.cjs` 36/36 contra PHP/SQL.
+
+**Observaciones:** «Failed to create chart» en consola también aparece en la página de Inicio nativa de Dolibarr (no es del dashboard). La nota del 29/10 indica que en Vercel `/api/dolibarr/catalog` respondía 404: revisar antes de una demostración; no se publicó nada el 30/10.
+
+**Siguiente:** reinstalar módulo (corrección de texto); decidir push y revisar ramas del compañero; actualizar informe/Word, capturas y guía con reporte 24 y locales; portabilidad de EXT2526/EXT2526P para las VM del equipo.
+
+
 ## 1. Empezar aquí y distinguir versiones
 
 Proyecto universitario de alcance **Perú**: tienda web conectada a Dolibarr para catálogo, existencias, pedidos, pagos Yape mediante Mercado Pago, comprobantes, correo y reportes. Los datos nacionales son sintéticos: no representan operaciones reales de Starbucks Perú.

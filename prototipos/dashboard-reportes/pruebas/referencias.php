@@ -41,4 +41,11 @@ foreach (array('2026-10', '2025-12') as $m) {
 $out['web'] = $one("SELECT COUNT(*) pedidos, SUM(estado='paid') pagados, SUM(estado='sync_failed') sin_sincronizar, SUM(estado='pending') pendientes FROM sbpe_web_pedido");
 $out['web'] += $one("SELECT SUM(cerrada_en IS NULL) incidencias_abiertas FROM sbpe_web_incidencia");
 $out['web'] += $one("SELECT COUNT(*) pedidos_real FROM llx_demomercadopago_sale s JOIN llx_demomp_web_cart w ON w.sale_id=s.rowid");
+// 24 · potenciales al corte (registrados sin pedido aprobado hasta el corte)
+$cut = "'2026-10-23 23:59:59'"; $impago = "(p.aprobado_en IS NULL OR p.aprobado_en>$cut) AND p.creado_en<=$cut";
+$pot = "FROM sbpe_web_registro r WHERE r.es_demo=1 AND r.registrado_en<=$cut AND NOT EXISTS (SELECT 1 FROM sbpe_web_pedido p WHERE p.es_demo=1 AND p.cliente_id=r.cliente_id AND p.aprobado_en<=$cut)";
+$out['potenciales'] = $one("SELECT COUNT(*) total, SUM(r.local_code='PE-LIM') lima,
+  SUM((SELECT MAX(p.creado_en) FROM sbpe_web_pedido p WHERE p.es_demo=1 AND p.cliente_id=r.cliente_id AND $impago) >= DATE_SUB($cut, INTERVAL 30 DAY)) calientes,
+  ROUND(SUM((SELECT COALESCE(SUM(p.monto_ttc),0) FROM sbpe_web_pedido p WHERE p.es_demo=1 AND p.cliente_id=r.cliente_id AND $impago)),2) monto $pot");
+$out['potenciales'] += $one("SELECT COUNT(*) pedidos_ayacucho FROM sbpe_web_pedido WHERE es_demo=1 AND local_code='PE-AYA'");
 echo json_encode($out, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), "\n";

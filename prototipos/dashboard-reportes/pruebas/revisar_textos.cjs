@@ -11,6 +11,7 @@ const reglas = [
   [/\b\d{4}-\d{2}-\d{2}\b/, 'fecha ISO sin formato'],
   [/\bundefined\b|\bNaN\b|\bnull\b|\[object/, 'valor indefinido'],
   [/\s{2,}|\s[,.;:]|\.\./, 'espacios o puntuación dobles'],
+  [/(?:^|[^\d.,])1 (?!de\b|vez\b)(?:[a-záéíóúñ]+ )?[a-záéíóúñ]+(?:es|os|as)\b/, 'concordancia: «1» con plural'],
   [/\b[A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ_]{3,}\b/g, 'palabra en MAYÚSCULAS (código interno)']
 ];
 const hallazgos = new Map();
@@ -30,9 +31,9 @@ function recorrerSpec(donde, s) {
   if (!s) return; revisar(donde + ' título', s.titulo); revisar(donde + ' nota', s.nota);
   (s.labels || []).forEach(l => revisar(donde + ' eje', l)); (s.series || []).forEach(x => revisar(donde + ' serie', x.label)); (s.extra || []).forEach(x => revisar(donde + ' tooltip', x));
 }
-const ctxs = [['2026-09-24', '2026-10-23', 0, ''], ['2025-01-01', '2026-10-23', 0, ''], ['2026-10-01', '2026-10-23', 3, 'WEB'], ['2025-03-01', '2025-03-31', 1, 'DELIVERY']];
-for (const [a, b, s, canal] of ctxs) for (const web of ['sim', 'real']) {
-  const c = C.context(a, b, s, canal, 'anio', web), p = C.previous(c);
+const ctxs = [['2026-10-20', '2026-10-23', 3, ''], ['2026-09-24', '2026-10-23', 6, 'WEB'], ['2026-09-24', '2026-10-23', 0, ''], ['2025-01-01', '2026-10-23', 0, ''], ['2026-10-01', '2026-10-23', 3, 'WEB'], ['2025-03-01', '2025-03-31', 1, 'DELIVERY']];
+for (const [a, b, s, canal] of ctxs) for (const web of ['sim', 'real']) for (const local of ['', 'PE-PUN', 'PE-AYA']) {
+  const c = C.context(a, b, s, canal, 'anio', web, local), p = C.previous(c);
   for (const A of K.AREAS) {
     A.kpis(c, p).forEach(k => { revisar(A.key + ' KPI', k.label); revisar(A.key + ' KPI', k.valor); revisar(A.key + ' KPI', k.sub); k.delta && revisar(A.key + ' KPI', k.delta.txt); });
     A.lectura(c, p).forEach(l => { revisar(A.key + ' lectura', l.t); revisar(A.key + ' lectura', l.base); });

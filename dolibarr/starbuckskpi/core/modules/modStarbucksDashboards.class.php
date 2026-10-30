@@ -50,7 +50,8 @@ class modStarbucksDashboards extends DolibarrModules
             'ope' => array('operaciones', 'Operaciones'),
             'ti' => array('ti', 'Sistemas y soporte TI'),
             'pred' => array('predictivo', 'Anticipar (predictivo)'),
-            'guia' => array('guia', 'Cómo leer los reportes')
+            'guia' => array('guia', 'Cómo leer los reportes'),
+            'locales' => array('', 'Locales de la tienda web')
         );
         $position = 1000;
         foreach ($areas as $key => $area) {
@@ -58,7 +59,7 @@ class modStarbucksDashboards extends DolibarrModules
                 'fk_menu' => 'fk_mainmenu=starbuckskpi', 'type' => 'left',
                 'titre' => $area[1], 'mainmenu' => 'starbuckskpi',
                 'leftmenu' => 'starbuckskpi_'.$key,
-                'url' => '/starbuckskpi/reportes.php?area='.$area[0],
+                'url' => $area[0] === '' ? '/starbuckskpi/locales.php' : '/starbuckskpi/reportes.php?area='.$area[0],
                 'position' => ++$position,
                 'enabled' => 'isModEnabled("starbucksdashboards")',
                 'perms' => '$user->hasRight("starbucksdashboards", "read")',

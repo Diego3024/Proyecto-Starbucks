@@ -11,7 +11,7 @@ require_once __DIR__.'/peru.php';
 const SB_REP_TEXTO = array('fecha','inicio','fin','apertura','cierre','prometida_en','creada_en','recibida_en','mes','vence','canal','causa','servicio',
     'codigo','sede','ref','producto','categoria','lote','oc','proveedor','estado','departamento','ciudad','personas','capacidad','creado_en','aprobado_en',
     'sincronizado_en','cerrado_en','comprobante','comprobante_en','correo_estado','correo_enviado_en','intentado_en','resultado','detalle','tipo',
-    'abierta_en','cerrada_en','fuente','entorno');
+    'abierta_en','cerrada_en','fuente','entorno','local_code','registrado_en','origen','nombre','label');
 
 function sb_rep_queries($from, $to, $entity = 1)
 {
@@ -64,20 +64,21 @@ function sb_rep_queries($from, $to, $entity = 1)
     $q['stock_entidad'] = "SELECT ps.fk_product, COALESCE((SELECT s.id FROM sbpe_sede s WHERE s.entity=$e AND s.fk_entrepot=ps.fk_entrepot LIMIT 1),0) sede_id, SUM(ps.reel) stock
         FROM llx_product_stock ps JOIN llx_entrepot e ON e.rowid=ps.fk_entrepot WHERE e.entity=$e GROUP BY 1,2";
     // ---- Integración web (reportes 21, 22 y 23) ----
-    $q['web_pedidos'] = "SELECT 'sim' fuente, w.id, w.ref, w.sede_id, w.cliente_id, DATE_FORMAT(w.creado_en,'%Y-%m-%d %H:%i:%s') creado_en, w.unidades, w.monto_ttc, w.estado, w.intentos,
+    $q['web_pedidos'] = "SELECT 'sim' fuente, w.id, w.ref, w.sede_id, w.local_code, w.cliente_id, DATE_FORMAT(w.creado_en,'%Y-%m-%d %H:%i:%s') creado_en, w.unidades, w.monto_ttc, w.estado, w.intentos,
         DATE_FORMAT(w.aprobado_en,'%Y-%m-%d %H:%i:%s') aprobado_en, DATE_FORMAT(w.sincronizado_en,'%Y-%m-%d %H:%i:%s') sincronizado_en, DATE_FORMAT(w.cerrado_en,'%Y-%m-%d %H:%i:%s') cerrado_en,
         w.fk_facture, w.stock_descontado, IF(w.comprobante IS NULL,NULL,'sí') comprobante, DATE_FORMAT(w.comprobante_en,'%Y-%m-%d %H:%i:%s') comprobante_en,
         w.correo_estado, w.correo_intentos, DATE_FORMAT(w.correo_enviado_en,'%Y-%m-%d %H:%i:%s') correo_enviado_en, 'simulación' entorno
         FROM sbpe_web_pedido w WHERE w.entity=$e AND w.es_demo=1
         UNION ALL
-        SELECT 'real', s.rowid, CONVERT(CONCAT('MP-',s.rowid) USING utf8mb4) COLLATE utf8mb4_unicode_ci, 0, s.fk_soc, DATE_FORMAT(s.datec,'%Y-%m-%d %H:%i:%s'), ROUND(s.qty), ROUND(s.amount_cents/100,2),
+        SELECT 'real', s.rowid, CONVERT(CONCAT('MP-',s.rowid) USING utf8mb4) COLLATE utf8mb4_unicode_ci, COALESCE(l.sede_id,0), CONVERT(w.local_code USING utf8mb4) COLLATE utf8mb4_unicode_ci, s.fk_soc, DATE_FORMAT(s.datec,'%Y-%m-%d %H:%i:%s'), ROUND(s.qty), ROUND(s.amount_cents/100,2),
         CONVERT(CASE WHEN s.status IN ('paid','sync_failed','cancelled','rejected') THEN s.status ELSE 'pending' END USING utf8mb4) COLLATE utf8mb4_unicode_ci, IF(s.attempt_key IS NULL,0,1),
         DATE_FORMAT(s.date_paid,'%Y-%m-%d %H:%i:%s'), IF(s.fk_facture IS NULL,NULL,DATE_FORMAT(s.date_paid,'%Y-%m-%d %H:%i:%s')),
         IF(s.status IN ('cancelled','rejected'),DATE_FORMAT(s.datec,'%Y-%m-%d %H:%i:%s'),NULL),
         s.fk_facture, IF(s.stock_after IS NULL,0,1), IF(s.receipt_file IS NULL,NULL,'sí'), IF(s.receipt_file IS NULL,NULL,DATE_FORMAT(s.date_paid,'%Y-%m-%d %H:%i:%s')),
         CONVERT(CASE WHEN s.status<>'paid' THEN 'not_required' WHEN s.mail_status='sending' THEN 'pending' ELSE s.mail_status END USING utf8mb4) COLLATE utf8mb4_unicode_ci, s.mail_attempts,
         DATE_FORMAT(s.mail_sent_at,'%Y-%m-%d %H:%i:%s'), CONVERT(s.environment USING utf8mb4) COLLATE utf8mb4_unicode_ci
-        FROM llx_demomercadopago_sale s JOIN llx_demomp_web_cart w ON w.sale_id=s.rowid AND w.entity=s.entity WHERE s.entity=$e";
+        FROM llx_demomercadopago_sale s JOIN llx_demomp_web_cart w ON w.sale_id=s.rowid AND w.entity=s.entity
+        LEFT JOIN llx_demomp_local l ON l.entity=s.entity AND l.code=CONVERT(w.local_code USING utf8mb4) COLLATE utf8mb4_unicode_ci WHERE s.entity=$e";
     $q['web_intentos'] = "SELECT i.fk_pedido, DATE_FORMAT(i.intentado_en,'%Y-%m-%d %H:%i:%s') intentado_en, i.resultado FROM sbpe_web_intento i ORDER BY i.intentado_en";
     $q['web_incidencias'] = "SELECT 'sim' fuente, i.fk_pedido, i.sede_id, i.tipo, DATE_FORMAT(i.abierta_en,'%Y-%m-%d %H:%i:%s') abierta_en, DATE_FORMAT(i.cerrada_en,'%Y-%m-%d %H:%i:%s') cerrada_en, i.detalle
         FROM sbpe_web_incidencia i WHERE i.es_demo=1
@@ -89,6 +90,16 @@ function sb_rep_queries($from, $to, $entity = 1)
         FROM llx_demomercadopago_sale s JOIN llx_demomp_web_cart w ON w.sale_id=s.rowid WHERE s.entity=$e AND s.status='paid' AND s.receipt_file IS NULL
         UNION ALL SELECT 'real', NULL, 0, 'WEBHOOK_REINTENTO', DATE_FORMAT(h.datec,'%Y-%m-%d %H:%i:%s'), IF(h.status='done',DATE_FORMAT(h.datec,'%Y-%m-%d %H:%i:%s'),NULL), 'Aviso de pago con error o en cola'
         FROM llx_demomp_webhook_inbox h WHERE h.entity=$e AND (h.status<>'done' OR h.error_message IS NOT NULL)";
+    // ---- Clientes potenciales (reporte 24) y locales de atención ----
+    $q['locales'] = "SELECT code, label, departamento, COALESCE(sede_id,0) sede_id, active FROM llx_demomp_local WHERE entity=$e ORDER BY position, label";
+    // Solo terceros académicos (lote de la cohorte): nunca nombres de compradores reales.
+    $q['clientes'] = "SELECT rowid cliente_id, code_client codigo, nom nombre, client tipo FROM llx_societe WHERE entity=$e AND import_key=$lote AND client IN (1,2,3)";
+    $q['web_registros'] = "SELECT 'sim' fuente, r.cliente_id, DATE_FORMAT(r.registrado_en,'%Y-%m-%d %H:%i:%s') registrado_en, r.origen, r.local_code, r.acepta_promos
+        FROM sbpe_web_registro r WHERE r.es_demo=1
+        UNION ALL
+        SELECT 'real', s.fk_soc, DATE_FORMAT(MIN(s.datec),'%Y-%m-%d %H:%i:%s'), CONVERT('Tienda web' USING utf8mb4) COLLATE utf8mb4_unicode_ci,
+        CONVERT(MAX(w.local_code) USING utf8mb4) COLLATE utf8mb4_unicode_ci, 0
+        FROM llx_demomercadopago_sale s JOIN llx_demomp_web_cart w ON w.sale_id=s.rowid AND w.entity=s.entity WHERE s.entity=$e GROUP BY s.fk_soc";
     return $q;
 }
 
@@ -123,7 +134,8 @@ function sb_rep_dataset($db, $entity = 1, $refrescar = false)
 {
     $rango = sb_rep_rango($db, $entity);
     $huella = sb_pe_rows($db, "SELECT CONCAT_WS('-',(SELECT MAX(rowid) FROM llx_facture),(SELECT COUNT(*) FROM sbpe_venta),(SELECT COALESCE(MAX(id),0) FROM sbpe_web_pedido),
-        (SELECT COALESCE(MAX(rowid),0) FROM llx_demomercadopago_sale),(SELECT COALESCE(SUM(reel),0) FROM llx_product_stock),(SELECT COUNT(*) FROM llx_ticket)) h")[0]['h'];
+        (SELECT COALESCE(MAX(rowid),0) FROM llx_demomercadopago_sale),(SELECT COALESCE(SUM(reel),0) FROM llx_product_stock),(SELECT COUNT(*) FROM llx_ticket),
+        (SELECT COUNT(*) FROM sbpe_web_registro),(SELECT COALESCE(MAX(tms),0) FROM llx_demomp_local)) h")[0]['h'];
     $dir = (defined('DOL_DATA_ROOT') ? DOL_DATA_ROOT : sys_get_temp_dir()).'/starbuckskpi';
     $file = $dir.'/reportes-datos-'.(int) $entity.'.json';
     if (!$refrescar && is_readable($file)) {

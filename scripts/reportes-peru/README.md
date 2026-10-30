@@ -180,3 +180,13 @@ El dashboard v1.2.0 de 23 reportes está incluido en el repositorio. Para instal
 Los generadores EXT2526 y EXT2526P son fuentes del trabajo realizado, **no instaladores portables**: conservan IDs y relaciones de la laptop. El respaldo actual confirma ambas marcas y las tablas de locales/registros. No repetir las cargas en la base principal. Resolver los IDs y validar una migración en una copia nueva antes de usarlos en otro equipo.
 
 Los datasets y referencias SQL exportados del prototipo se mantienen fuera de Git. El código actual de reportes requiere también las estructuras operativas de integración, aunque estén vacías y con cobros deshabilitados. Prepararlas en la VM según agente.md; no se comparten credenciales ni datos de producción.
+
+## Clientes potenciales y local de atención (EXT2526P, 29–30/10/2026)
+
+Respaldo previo: `runtime/backups/dolibarr-antes-locales-y-potenciales-20261029-215124.sql.gz`. Generador: `scripts/reportes-peru/generar_potenciales_web.py` (reversión en `runtime/extension-2025-2026/06_revertir_potenciales_web.sql`).
+
+- 25 locales (departamentos del Perú, códigos ISO 3166-2:PE) en `llx_demomp_local`, cada uno con la sede simulada que lo atiende.
+- 478 registros web en `sbpe_web_registro` (fecha, origen, local y consentimiento de promociones): 258 clientes web existentes y 220 prospectos nuevos, creados como **Prospecto** nativo de Dolibarr (`llx_societe.client=2`, `DEMO-P001…`).
+- 160 pedidos web sin pago de esos prospectos (abandonados, cancelados o con pago rechazado) y local asignado a todos los pedidos web simulados.
+- Al corte 23/10/2026: 224 potenciales (16 calientes, 40 tibios, 168 fríos) y S/ 7.282,54 en pedidos sin pagar; igual a SQL en `pruebas/verificar.cjs`.
+- Stock, pagos, configuración, cohorte y piloto quedaron idénticos. No se tocaron las tablas de cobro reales salvo la columna opcional `local_code`.

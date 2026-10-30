@@ -1,6 +1,6 @@
 /*
- * Catálogo del dashboard (reportes.php): áreas, KPI de portada, deducciones y los 23 reportes
- * (18 descriptivos + Pareto + ABC + 3 de integración web: 21, 22 y 23).
+ * Catálogo del dashboard (reportes.php): áreas, KPI de portada, deducciones y los 24 reportes
+ * (18 descriptivos + Pareto + ABC + 3 de integración web: 21, 22 y 23 + 24 clientes potenciales web).
  * IDs, títulos y decisiones vienen de dolibarr/starbuckskpi/lib/reports.php; vistas de lib/peru.php (sb_pe_catalog).
  * Cada compute(c, p) recibe el contexto actual y el del período anterior de igual duración.
  */
@@ -27,6 +27,8 @@
     alerta: k => ({ STOCK: 'Stock', RECLAMOS: 'Reclamos', TI: 'Sistemas (TI)' })[k] || cap(k),
     severidad: k => ({ ALTA: 'Alta', MEDIA: 'Media', BAJA: 'Baja' })[k] || cap(k),
     nivel: k => ({ ALTO: 'Alto', MEDIO: 'Medio', BAJO: 'Bajo', SIN_HISTORIAL: 'Sin historial', URGENTE: 'Urgente (< 7 días)', PRONTO: 'Pronto (7–14 días)', CUBIERTO: 'Cubierto (≥ 14 días)', SIN_CONSUMO: 'Sin consumo' })[k] || cap(k),
+    local: code => { if (!code) return 'Sin local'; const l = C.table('locales').find(x => x.code === code); return l ? l.label : code; },
+    segmento: k => ({ CALIENTE: 'Caliente', TIBIO: 'Tibio', FRIO: 'Frío', UNA_COMPRA: 'Una sola compra', CLIENTE: 'Cliente' })[k] || cap(k),
     cliente: id => { const r = C.table('clientes').find(x => x.cliente_id === +id); return r ? r.codigo + ' · ' + r.nombre : 'Cliente #' + id; },
     dt: v => v ? v.slice(8, 10) + '/' + v.slice(5, 7) + '/' + v.slice(0, 4) + (v.length > 10 ? ' ' + v.slice(11, 16) : '') : '—',
     semana: k => { // '2026-39' (semana ISO) → 'Sem. 21/09'
@@ -35,6 +37,9 @@
     horas: h => h == null ? 'Sin medición' : (h < 48 ? nf(h, 1) + ' h' : nf(h / 24, 1) + ' días')
   };
   function cap(k) { k = String(k == null ? '' : k).replace(/_/g, ' ').toLowerCase(); return k.charAt(0).toUpperCase() + k.slice(1); }
+  // Cantidad con concordancia: N(1, 'sede', 'sedes') → «1 sede»; N(3, …) → «3 sedes».
+  const pl = (n, s1, sN) => (Math.abs(+n) === 1 ? s1 : sN);
+  const N = (n, s1, sN) => F.n(n) + ' ' + pl(n, s1, sN);
   const top = (arr, key, dir = -1) => [...arr].filter(r => r[key] != null).sort((a, b) => dir * (a[key] - b[key]))[0];
 
   // Metas propuestas para el semáforo: SUPUESTOS para que el grupo los apruebe o cambie (no vienen de Starbucks).
@@ -89,6 +94,7 @@
     '21': 'Revisar en qué paso se pierden los pedidos web (cancelación, rechazo del pago) antes de invertir en más tráfico.',
     '22': 'Regularizar primero los pagos aprobados sin pedido ni factura más antiguos; nunca volver a cobrar al cliente.',
     '23': 'Atender las incidencias abiertas por antigüedad y corregir la causa del tipo más frecuente.',
+    '24': 'Contactar primero a los calientes que aceptaron promociones (recordatorio o ayuda con el pago) y medir cuántos compran; invertir en los orígenes que más convierten.',
     PARETO: 'Asegurar disponibilidad y seguimiento de los productos que concentran el 80 % de las unidades.',
     ABC: 'Control frecuente para A, revisión periódica para B y control simplificado para C.'
   };
@@ -115,7 +121,7 @@
         sin_stock: st.filter(x => x.sede_id === id && x.stock_actual <= 0).length, reclamos: (abiertos.find(a => a.sede_id === id) || {}).valor || 0, csat: cs ? cs.csat_pct : null, disp: C.ratio(ok, obs) };
     }).sort((a, b) => b.venta - a.venta);
     const best = top(rows, 'contrib_pct'), worst = top(rows, 'contrib_pct', 1);
-    return { valor: F.money(v.venta_neta_ht), vemos: `${rows.length} sedes con ${F.n(v.transacciones)} ventas y ${F.money(v.venta_neta_ht)} de venta neta sin IGV.`,
+    return { valor: F.money(v.venta_neta_ht), vemos: `${N(rows.length, 'sede', 'sedes')} con ${N(v.transacciones, 'venta', 'ventas')} y ${F.money(v.venta_neta_ht)} de venta neta sin IGV.`,
       deducimos: rows.length > 1 ? `${best.sede} retiene más de cada sol vendido (${F.pct(best.contrib_pct)} de contribución) y ${worst.sede} menos (${F.pct(worst.contrib_pct)}). Una sede que vende mucho no es necesariamente la que más aporta.` : 'Con una sola sede seleccionada no hay comparación entre sedes.',
       chart: { type: 'hbar', labels: rows.map(r => r.sede), series: [{ label: 'Venta neta (S/)', data: rows.map(r => r.venta) }], fmt: 'money' },
       tabla: { cols: [['sede', 'Sede'], ['transacciones', 'Ventas', 'n'], ['venta', 'Venta neta', 'money'], ['contrib', 'Contribución', 'money'], ['contrib_pct', 'Contrib. %', 'pct'], ['ticket', 'Ticket', 'money'], ['punt', 'Puntualidad', 'pct'], ['sin_stock', 'Sin stock', 'n'], ['reclamos', 'Reclamos abiertos', 'n'], ['csat', 'CSAT', 'pct'], ['disp', 'Disponibilidad', 'pct3']], rows } };
@@ -170,7 +176,7 @@
   def('3.7.6.2', { titulo: 'Alertas ejecutivas', vista: 'sbpe_r_3762_alertas', compute(c) {
     const a = C.alertas(c), rows = a.map(x => ({ tipo: F.alerta(x.tipo), sede: F.sede(x.sede_id), referencia: x.tipo === 'STOCK' ? F.prod(x.referencia) : (x.tipo === 'TI' ? F.servicio(x.referencia) : 'Reclamos abiertos'), severidad: F.severidad(x.severidad), valor: x.tipo === 'TI' ? F.pct(x.valor, 3) : F.n(x.valor) }));
     const by = t => a.filter(x => x.tipo === t).length;
-    return { valor: F.n(a.length) + ' alertas', vemos: `${by('STOCK')} productos sin stock en alguna sede, ${by('RECLAMOS')} sedes con reclamos abiertos y ${by('TI')} servicios con disponibilidad bajo 99,95 %.`,
+    return { valor: N(a.length, 'alerta', 'alertas'), vemos: `${N(by('STOCK'), 'producto', 'productos')} sin stock en alguna sede, ${N(by('RECLAMOS'), 'sede', 'sedes')} con reclamos abiertos y ${N(by('TI'), 'servicio', 'servicios')} con disponibilidad bajo 99,95 %.`,
       deducimos: a.length ? 'Atender primero las de severidad alta (stock en cero y caídas de sistemas): son las que detienen la venta. Las alertas son reglas calculadas; todavía no se envían ni se asignan.' : 'No hay alertas con estas reglas en el período.',
       chart: { type: 'bar', labels: ['Stock', 'Reclamos', 'Sistemas (TI)'], series: [{ label: 'Alertas', data: [by('STOCK'), by('RECLAMOS'), by('TI')] }], fmt: 'n' },
       tabla: { cols: [['severidad', 'Severidad'], ['tipo', 'Tipo'], ['sede', 'Sede'], ['referencia', 'Referencia'], ['valor', 'Valor observado']], rows } };
@@ -224,7 +230,7 @@
 
   def('3.7.1.3', { titulo: 'Quiebres de stock', vista: 'sbpe_r_3713_quiebres', compute(c) {
     const q = C.quiebres(c), rows = q.incidentes.map(x => ({ sede: F.sede(x.sede_id), producto: F.prod(x.fk_product), inicio: F.dt(x.inicio), fin: x.fin ? F.dt(x.fin) : 'Abierto', horas: x.horas }));
-    return { valor: `${q.incidentes.length} incidentes`, vemos: `${q.incidentes.length} quiebres registrados en el período, ${F.n(q.horas, 1)} horas sin producto; ${q.sin_stock} combinaciones siguen en cero al corte.`,
+    return { valor: N(q.incidentes.length, 'incidente', 'incidentes'), vemos: `${N(q.incidentes.length, 'quiebre registrado', 'quiebres registrados')} en el período, ${F.n(q.horas, 1)} horas sin producto; ${q.sin_stock} ${pl(q.sin_stock, 'combinación sigue', 'combinaciones siguen')} en cero al corte.`,
       deducimos: q.incidentes.length ? 'Cada hora en quiebre es venta perdida del producto y, a veces, del pedido completo. Si se repite el mismo producto, revisar el punto de reposición.' : 'Sin quiebres registrados en el período.',
       chart: { type: 'hbar', labels: rows.map(r => r.sede + ' · ' + r.producto), series: [{ label: 'Horas en quiebre', data: rows.map(r => r.horas) }], fmt: 'n1' },
       tabla: { cols: [['sede', 'Sede'], ['producto', 'Producto'], ['inicio', 'Inicio'], ['fin', 'Fin'], ['horas', 'Horas en el período', 'n1']], rows } };
@@ -233,7 +239,7 @@
   def('3.7.1.5', { titulo: 'Cumplimiento OTIF de proveedores', vista: 'sbpe_r_3715_proveedores', meta: 'otif', compute(c) {
     const k = C.compras(c), rows = k.proveedores.map(p => ({ proveedor: p.proveedor, exigibles: p.ordenes_exigibles, otif: p.ordenes_otif, pct: p.otif_pct })).sort((a, b) => a.pct - b.pct);
     const peor = rows[0];
-    return { valor: F.pct(k.otif_pct), estado: estado(k.otif_pct, 'otif'), vemos: `De ${k.exigibles} órdenes que debían llegar en el período, ${k.otif} llegaron completas y a tiempo (OTIF ${F.pct(k.otif_pct)}).`,
+    return { valor: F.pct(k.otif_pct), estado: estado(k.otif_pct, 'otif'), vemos: `De ${N(k.exigibles, 'orden que debía', 'órdenes que debían')} llegar en el período, ${k.otif} ${pl(k.otif, 'llegó completa', 'llegaron completas')} y a tiempo (OTIF ${F.pct(k.otif_pct)}).`,
       deducimos: peor ? `${peor.proveedor} es el menos confiable (${F.pct(peor.pct)}). Con este nivel conviene pedir con más anticipación o tener un proveedor alterno; los quiebres de stock pueden empezar aquí.` : 'Sin órdenes exigibles en el período.',
       chart: { type: 'bar', labels: rows.map(r => r.proveedor), series: [{ label: 'OTIF %', data: rows.map(r => r.pct) }], fmt: 'pct', metaLine: METAS.otif.meta },
       tabla: { cols: [['proveedor', 'Proveedor'], ['exigibles', 'Órdenes exigibles', 'n'], ['otif', 'Completas y a tiempo', 'n'], ['pct', 'OTIF', 'pct']], rows }, nota: 'OTIF = órdenes completas recibidas a tiempo ÷ órdenes exigibles (fecha prometida dentro del período).' };
@@ -270,7 +276,7 @@
   def('3.7.4.3', { titulo: 'Satisfacción del cliente (CSAT)', vista: 'sbpe_r_3743_satisfaccion', meta: 'csat', compute(c) {
     const s = C.satisfaccion(c), rows = s.porSede.map(x => ({ sede: F.sede(x.sede_id), respuestas: x.respuestas, satisfechos: x.satisfechos, nota: x.nota_media, pct: x.csat_pct })).sort((a, b) => a.pct - b.pct);
     const lo = rows[0], hi = rows[rows.length - 1];
-    return { valor: F.pct(s.csat_pct), estado: estado(s.csat_pct, 'csat'), vemos: `${F.n(s.satisfechos)} de ${F.n(s.respuestas)} respuestas dieron nota 4 o 5 (CSAT ${F.pct(s.csat_pct)}, nota media ${F.n(s.nota_media, 2)}).`,
+    return { valor: F.pct(s.csat_pct), estado: estado(s.csat_pct, 'csat'), vemos: `${F.n(s.satisfechos)} de ${N(s.respuestas, 'respuesta', 'respuestas')} ${pl(s.satisfechos, 'dio', 'dieron')} nota 4 o 5 (CSAT ${F.pct(s.csat_pct)}, nota media ${F.n(s.nota_media, 2)}).`,
       deducimos: rows.length > 1 ? `${lo.sede} tiene la menor satisfacción (${F.pct(lo.pct)}) y ${hi.sede} la mayor (${F.pct(hi.pct)}). Con ${lo.respuestas} respuestas por sede la muestra es pequeña: una diferencia de una o dos notas cambia mucho el porcentaje.` : 'Comparar con las otras sedes para saber si es un problema local.',
       chart: { type: 'bar', labels: rows.map(r => r.sede), series: [{ label: 'CSAT %', data: rows.map(r => r.pct) }], fmt: 'pct', metaLine: METAS.csat.meta },
       tabla: { cols: [['sede', 'Sede'], ['respuestas', 'Respuestas', 'n'], ['satisfechos', 'Nota 4–5', 'n'], ['nota', 'Nota media', 'n2'], ['pct', 'CSAT', 'pct']], rows } };
@@ -278,7 +284,7 @@
 
   def('3.7.4.4', { titulo: 'Reclamos y tiempo de resolución', vista: 'sbpe_r_3744_reclamos', compute(c) {
     const r = C.reclamos(c), rows = r.porCausa.map(x => ({ causa: F.causa(x.causa), reclamos: x.reclamos, abiertos: x.abiertos }));
-    return { valor: `${r.reclamos} reclamos`, vemos: `${r.reclamos} reclamos abiertos en el período: ${r.cerrados} cerrados (en ${F.n(r.horas_resolucion_media, 1)} h promedio) y ${r.abiertos_cohorte} siguen abiertos. En total hay ${r.abiertos_al_corte} abiertos al corte.`,
+    return { valor: N(r.reclamos, 'reclamo', 'reclamos'), vemos: `${N(r.reclamos, 'reclamo abierto', 'reclamos abiertos')} en el período: ${N(r.cerrados, 'cerrado', 'cerrados')} (en ${F.n(r.horas_resolucion_media, 1)} h promedio) y ${r.abiertos_cohorte} ${pl(r.abiertos_cohorte, 'sigue abierto', 'siguen abiertos')}. En total hay ${N(r.abiertos_al_corte, 'abierto', 'abiertos')} al corte.`,
       deducimos: rows.length ? (rows.length > 1 && rows[0].reclamos === rows[rows.length - 1].reclamos ? 'Las causas se reparten por igual (demora, producto y atención): no hay una sola causa que corregir. La prioridad es cerrar los abiertos más antiguos.' : `«${rows[0].causa}» es la causa más frecuente: atacarla primero reduce más reclamos.`) : 'Sin reclamos en el período.',
       chart: { type: 'bar', labels: rows.map(x => x.causa), series: [{ label: 'Reclamos', data: rows.map(x => x.reclamos) }], fmt: 'n' },
       tabla: { cols: [['causa', 'Causa'], ['reclamos', 'Reclamos', 'n'], ['abiertos', 'Abiertos', 'n']], rows } };
@@ -314,8 +320,8 @@
     const pw = C.web(p), d = delta(w.conversion_pct, pw.aplica ? pw.conversion_pct : null, x => F.pct(x), false, .5);
     const perdidos = w.cancelados + w.rechazados;
     const rows = w.serie.map(x => ({ periodo: largo(c) ? etMes(x.periodo) : F.semana(x.periodo), creados: x.creados, pag: x.Pagado || 0, pen: x.Pendiente || 0, can: x['Cancelado o expirado'] || 0, rec: x.Rechazado || 0, conv: x.conversion_pct }));
-    return { valor: `${F.n(w.pagados)} pagados · ${F.pct(w.conversion_pct)}`, estado: w.conversion_pct >= 85 ? { cls: 'good', txt: 'Conversión alta' } : (w.conversion_pct >= 70 ? { cls: 'warn', txt: 'Revisar' } : { cls: 'bad', txt: 'Baja conversión' }),
-      vemos: `Se crearon ${F.n(w.total)} pedidos web: ${F.n(w.pagados)} pagados (conversión ${F.pct(w.conversion_pct)}), ${w.pendientes} pendientes al corte, ${w.cancelados} cancelados o expirados y ${w.rechazados} rechazados. Cobros ocurridos en el período: ${F.money(w.cobrado)} con IGV en ${F.n(w.cobros)} pagos. ${d.cls === 'flat' ? 'La conversión es similar a la del período anterior' : 'La conversión ' + (d.cls === 'up' ? 'subió ' : 'bajó ') + d.txt.replace(/^[▲▼] /, '')}.`,
+    return { valor: `${N(w.pagados, 'pagado', 'pagados')} · ${F.pct(w.conversion_pct)}`, estado: w.conversion_pct >= 85 ? { cls: 'good', txt: 'Conversión alta' } : (w.conversion_pct >= 70 ? { cls: 'warn', txt: 'Revisar' } : { cls: 'bad', txt: 'Baja conversión' }),
+      vemos: `Se ${pl(w.total, 'creó', 'crearon')} ${N(w.total, 'pedido web', 'pedidos web')}: ${N(w.pagados, 'pagado', 'pagados')} (conversión ${F.pct(w.conversion_pct)}), ${N(w.pendientes, 'pendiente', 'pendientes')} al corte, ${N(w.cancelados, 'cancelado o expirado', 'cancelados o expirados')} y ${N(w.rechazados, 'rechazado', 'rechazados')}. Cobros ocurridos en el período: ${F.money(w.cobrado)} con IGV en ${N(w.cobros, 'pago', 'pagos')}. ${d.cls === 'flat' ? 'La conversión es similar a la del período anterior' : 'La conversión ' + (d.cls === 'up' ? 'subió ' : 'bajó ') + d.txt.replace(/^[▲▼] /, '')}.`,
       deducimos: perdidos ? `De cada 100 pedidos web se pierden ${F.n(C.ratio(perdidos, w.total), 0)}: ${F.pct(C.ratio(w.cancelados, w.total), 0)} por abandono o cancelación y ${F.pct(C.ratio(w.rechazados, w.total), 0)} por pago rechazado. El ${F.pct(w.primer_intento_pct, 0)} de los pagados paga al primer intento; cuando hay rechazo, el cliente suele reintentar. Reducir abandonos (tiempo de reserva, pasos del checkout) rinde más que atraer más visitas.` : 'Todos los pedidos creados terminaron pagados.',
       chart: { type: 'stack', labels: rows.map(r => r.periodo), series: ESTADOS_WEB.map(([k, col], i) => ({ label: k, color: col, data: rows.map(r => [r.pag, r.pen, r.can, r.rec][i]) })), fmt: 'n', titulo: largo(c) ? 'Pedidos web por mes y estado al corte' : 'Pedidos web por semana y estado al corte' },
       tabla: { cols: [['periodo', largo(c) ? 'Mes' : 'Semana (desde el lunes)'], ['creados', 'Creados', 'n'], ['pag', 'Pagados', 'n'], ['pen', 'Pendientes', 'n'], ['can', 'Cancelados/expirados', 'n'], ['rec', 'Rechazados', 'n'], ['conv', 'Conversión', 'pct']], rows },
@@ -326,8 +332,8 @@
     if (!w.total && !w.pendientes_corte.length) return { valor: 'Sin pedidos', vemos: 'No hay pedidos web en el período.' + sinReal(c), deducimos: '—' };
     const pend = [...w.pendientes_corte].sort((a, b) => b.horas - a.horas), viejo = pend[0];
     const rows = pend.length ? pend.map(p => ({ ref: p.ref, sede: F.sede(p.sede_id), aprobado: F.date(p.aprobado_en.slice(0, 10)) + ' ' + p.aprobado_en.slice(11, 16), monto: p.monto_ttc, antig: F.horas(p.horas) })) : null;
-    return { valor: `${pend.length} sin sincronizar`, estado: pend.length ? { cls: 'bad', txt: 'Pagos sin registrar' } : { cls: 'good', txt: 'Todo integrado' },
-      vemos: `De ${F.n(w.pagados)} pedidos pagados en el período, ${F.n(w.integrados)} (${F.pct(w.integrados_pct)}) tienen pedido y factura en Dolibarr. La sincronización tarda una mediana de ${F.n(w.sync_mediana_s, 0)} s; ${w.sync_lentas} tardaron más de 5 minutos. Al corte hay ${pend.length} pagos aprobados sin sincronizar${viejo ? `, el más antiguo con ${F.horas(viejo.horas)} de espera` : ''}.`,
+    return { valor: `${N(pend.length, 'pago', 'pagos')} sin sincronizar`, estado: pend.length ? { cls: 'bad', txt: 'Pagos sin registrar' } : { cls: 'good', txt: 'Todo integrado' },
+      vemos: `De ${N(w.pagados, 'pedido pagado', 'pedidos pagados')} en el período, ${F.n(w.integrados)} (${F.pct(w.integrados_pct)}) ${pl(w.integrados, 'tiene', 'tienen')} pedido y factura en Dolibarr. La sincronización tarda una mediana de ${F.n(w.sync_mediana_s, 0)} s; ${w.sync_lentas} ${pl(w.sync_lentas, 'tardó', 'tardaron')} más de 5 minutos. Al corte hay ${N(pend.length, 'pago aprobado', 'pagos aprobados')} sin sincronizar${viejo ? `, el más antiguo con ${F.horas(viejo.horas)} de espera` : ''}.`,
       deducimos: pend.length ? `Son ventas ya cobradas que todavía no tienen factura ni descuentan stock: el inventario aparenta más producto del real y el cliente no recibe su comprobante. Regularizar primero ${viejo.ref}. Un pago aprobado con sincronización pendiente no es un pago rechazado.` : `Todas las compras pagadas quedaron registradas en Dolibarr. ${w.sync_lentas ? `Aun así, ${w.sync_lentas} tardaron más de 5 minutos: conviene revisar esos días.` : ''}`,
       chart: { type: 'hbar', labels: w.embudo.map(e => e[0]), series: [{ label: 'Pedidos', data: w.embudo.map(e => e[1]) }], fmt: 'n', titulo: 'Recorrido de los pedidos del período (al corte)' },
       tabla: rows ? { cols: [['ref', 'Pedido web'], ['sede', 'Sede'], ['aprobado', 'Pago aprobado'], ['monto', 'Monto con IGV', 'money'], ['antig', 'Espera al corte']], rows }
@@ -343,12 +349,38 @@
     const tipoPico = pico ? Object.keys(TIPOS).sort((a, b) => (pico.m[b] || 0) - (pico.m[a] || 0))[0] : null;
     const rows = w.porTipo.map(t => ({ tipo: TIPOS[t.tipo] || t.tipo, n: t.incidencias, cerr: t.cerradas, res: t.resolucion_h, ab: t.abiertas_corte }));
     const tipos = Object.keys(TIPOS).filter(k => w.incSerie.some(m => m[k]));
-    return { valor: `${w.abiertas_corte.length} abiertas al corte`, estado: w.abiertas_corte.length ? { cls: 'warn', txt: 'Por atender' } : { cls: 'good', txt: 'Sin pendientes' },
-      vemos: `${F.n(w.incidencias.length)} incidencias registradas en el período (resolución media ${F.horas(w.resolucion_media_h)}). Al corte siguen abiertas ${w.abiertas_corte.length}. Comprobantes pendientes: ${w.comprobantes_pendientes.length}; correos de comprobante sin enviar: ${w.correos_pendientes.length}.`,
+    return { valor: `${N(w.abiertas_corte.length, 'abierta', 'abiertas')} al corte`, estado: w.abiertas_corte.length ? { cls: 'warn', txt: 'Por atender' } : { cls: 'good', txt: 'Sin pendientes' },
+      vemos: `${N(w.incidencias.length, 'incidencia registrada', 'incidencias registradas')} en el período (resolución media ${F.horas(w.resolucion_media_h)}). Al corte ${pl(w.abiertas_corte.length, 'sigue abierta', 'siguen abiertas')} ${w.abiertas_corte.length}. Comprobantes pendientes: ${w.comprobantes_pendientes.length}; correos de comprobante sin enviar: ${w.correos_pendientes.length}.`,
       deducimos: pico && pico.n > 2 ? `El mes con más incidencias fue ${etMes(pico.mes)} (${pico.n}), sobre todo «${TIPOS[tipoPico]}»: un pico así apunta a una causa común (por ejemplo, la configuración del correo), no a casos aislados. Corregir la causa evita repetirlo. Un comprobante registrado no prueba que el PDF sea legible, y un correo enviado no prueba que llegó.` : 'Las incidencias son pocas y se resuelven; mantener el seguimiento de las abiertas por antigüedad.',
       chart: { type: 'stack', labels: w.incSerie.map(m => etMes(m.mes)), series: tipos.map(k => ({ label: TIPOS[k], color: COL_TIPO[k], data: w.incSerie.map(m => m[k] || 0) })), fmt: 'n', titulo: 'Incidencias por mes y tipo' },
       tabla: { cols: [['tipo', 'Tipo'], ['n', 'En el período', 'n'], ['cerr', 'Cerradas', 'n'], ['res', 'Resolución media (h)', 'n1'], ['ab', 'Abiertas al corte', 'n']], rows },
       nota: `Datos: ${fuenteWeb(c)}. El tiempo de resolución solo se calcula para incidencias con apertura y cierre registrados. En la operación real solo se conoce el estado actual, no el historial.` };
+  } });
+
+  // ---------- 24 · Clientes potenciales (web) ----------
+  const ACCION = f => !f.acepta_promos ? 'Sin permiso de promociones: no contactar' : (f.segmento === 'CALIENTE' ? (f.motivo === 'Pago rechazado' ? 'Ayudar con el pago (otro medio o reintento)' : 'Recordatorio del carrito')
+    : (f.segmento === 'TIBIO' ? 'Cupón de primera compra' : 'Campaña de reactivación'));
+  def('24', { titulo: 'Clientes potenciales de la tienda web', vista: 'sbpe_web_registro, sbpe_web_pedido, llx_societe (prospectos) · llx_demomp_local', compute(c) {
+    const P = C.potenciales(c); if (!P.aplica) return noAplica(c);
+    if (!P.potenciales.length && !P.registrados_periodo) return { valor: 'Sin registros', vemos: 'No hay personas registradas en la tienda web para estos filtros.' + sinReal(c), deducimos: '—' };
+    const activos = P.caliente + P.tibio, topL = P.porLocal.filter(l => l.activos > 0).slice(0, 3);
+    const fuera = P.porLocal.filter(l => l.local_code && !['PE-LIM', 'PE-ARE', 'PE-CUS', 'PE-LAL', 'PE-LAM', 'PE-PIU'].includes(l.local_code));
+    const og = P.porOrigen.filter(o => o.registrados >= (c.local ? 3 : 10)), mejor = top(og, 'conversion_pct'), peor = top(og, 'conversion_pct', 1);
+    const lista = P.potenciales.slice(0, 300), loc = P.porLocal.slice(0, 12);
+    return { valor: N(activos, 'potencial activo', 'potenciales activos'), estado: P.caliente ? { cls: 'warn', txt: N(P.caliente, 'caliente', 'calientes') } : { cls: 'none', txt: 'Sin calientes' },
+      vemos: `${c.local ? 'En ' + F.local(c.local) + ', hay' : 'Al corte hay'} ${N(P.potenciales.length, 'persona registrada', 'personas registradas')} en la tienda web que todavía no ${pl(P.potenciales.length, 'compra', 'compran')}: ${N(P.caliente, 'caliente', 'calientes')} (${pl(P.caliente, 'intentó', 'intentaron')} comprar en los últimos 30 días), ${N(P.tibio, 'tibia', 'tibias')} y ${N(P.frio, 'fría', 'frías')}. Dejaron ${F.money(P.monto_sin_pagar)} en pedidos sin pagar. Además, ${N(P.una_compra, 'cliente compró', 'clientes compraron')} una sola vez. ${P.registrados_periodo ? `De ${pl(P.registrados_periodo, 'la persona registrada', 'las ' + F.n(P.registrados_periodo) + ' personas registradas')} en el período, ${F.pct(P.conversion_pct)} ya compró.` : 'Nadie se registró en el período elegido.'}`,
+      deducimos: [topL.length && !c.local ? `Los locales con más potenciales activos son ${topL.map(l => F.local(l.local_code) + ' (' + l.activos + ')').join(', ')}.` : '',
+        fuera.length && !c.local ? `${(t => N(t, 'potencial está', 'potenciales están'))(fuera.reduce((x, l) => x + l.potenciales, 0))} en departamentos sin sede propia (por ejemplo ${fuera.slice(0, 3).map(l => F.local(l.local_code)).join(', ')}): son la demanda a evaluar para abrir o cubrir esos locales.` : '',
+        (() => { const m = Object.entries(P.potenciales.filter(f => f.motivo !== 'Sin pedido').reduce((o, f) => (o[f.motivo] = (o[f.motivo] || 0) + 1, o), {})).sort((x, y) => y[1] - x[1])[0];
+          return m ? `El motivo más común entre quienes intentaron comprar es «${m[0].toLowerCase()}» (${N(m[1], 'caso', 'casos')}); ${N(P.potenciales.filter(f => f.motivo === 'Sin pedido').length, 'persona aún no hizo', 'personas aún no hicieron')} ningún pedido.` : ''; })(),
+        mejor && peor && mejor !== peor ? `Por origen, ${mejor.origen} convierte ${F.pct(mejor.conversion_pct, 0)} de sus registros y ${peor.origen} solo ${F.pct(peor.conversion_pct, 0)}: atraer más personas por ${peor.origen} no basta si no terminan comprando.` : '',
+        P.rechazados_calientes ? `${N(P.rechazados_calientes, 'caliente tuvo', 'calientes tuvieron')} el pago rechazado: no es falta de interés, conviene ayudarles a completar el pago.` : ''].filter(Boolean).join(' ') || 'Pocos registros para sacar conclusiones.',
+      chart: { type: 'stack', horizontal: true, labels: loc.map(l => F.local(l.local_code)), titulo: c.local ? 'Potenciales del local por segmento' : 'Potenciales por local (12 con más activos)',
+        series: [['caliente', 'Caliente', '#eb6834'], ['tibio', 'Tibio', '#eda100'], ['frio', 'Frío', '#2a78d6']].map(([k, l, col]) => ({ label: l, color: col, data: loc.map(x => x[k]) })), fmt: 'n' },
+      tabla: { cols: [['cliente', 'Persona'], ['local', 'Local'], ['origen', 'Origen'], ['registro', 'Registro'], ['ultimo', 'Último intento'], ['sin_pagar', 'Pedidos sin pagar', 'n'], ['monto', 'Monto sin pagar', 'money'], ['motivo', 'Motivo'], ['segmento', 'Segmento'], ['accion', 'Acción sugerida']],
+        rows: lista.map(f => ({ cliente: F.cliente(f.cliente_id), local: F.local(f.local_code), origen: f.origen, registro: F.dt(f.registrado_en).slice(0, 10), ultimo: f.ultimo_intento ? F.dt(f.ultimo_intento) : '—',
+          sin_pagar: f.sin_pagar, monto: f.monto_sin_pagar, motivo: f.motivo, segmento: F.segmento(f.segmento), accion: ACCION(f) })) },
+      nota: `Potencial = registrado en la web sin compra pagada al corte. Caliente: intentó comprar en los últimos 30 días; tibio: hace 31–90 días o se registró hace 60 días o menos sin pedido; frío: el resto. Es una regla para priorizar contactos, no un modelo entrenado. Solo se sugiere contactar a quien aceptó promociones. La tabla muestra hasta 300 personas; el CSV, las mismas. Datos: ${c.web === 'real' ? 'operación real (compradores sin compra pagada; sin nombres ni correos)' : 'simulación académica (sbpe_web_registro y prospectos de Dolibarr)'}.` };
   } });
 
   // ---------- áreas ----------
@@ -356,7 +388,7 @@
   const AREAS = [
     { key: 'direccion', titulo: 'Alta dirección', sub: '¿Cómo vendemos y dónde ganamos?', tipo: 'desc',
       pregunta: '¿Cuánto vendemos, cuánto nos queda y qué sedes, canales y productos lo explican?',
-      reportes: ['3.7.6.1', '3.7.2.1', '3.7.2.2', '3.7.2.3', '3.7.2.4', '3.7.4.1', '3.7.6.2', 'PARETO', 'ABC', '21'],
+      reportes: ['3.7.6.1', '3.7.2.1', '3.7.2.2', '3.7.2.3', '3.7.2.4', '3.7.4.1', '3.7.6.2', 'PARETO', 'ABC', '21', '24'],
       kpis(c, p) {
         const v = C.ventas(c), pv = C.ventas(p);
         return [
@@ -385,6 +417,7 @@
         const cat = C.categorias(c); if (cat.length > 1) { const m = top(cat, 'contribucion_pct');
           if (m.categoria !== cat[0].categoria) out.push({ t: `${cat[0].categoria} es lo que más se vende, pero ${m.categoria} deja más margen (${F.pct(m.contribucion_pct)} frente a ${F.pct(cat[0].contribucion_pct)}).`, base: '3.7.2.2 · margen de contribución por categoría' }); }
         const w = C.web(c); if (w.aplica && w.total) out.push({ t: `La tienda web convirtió ${F.pct(w.conversion_pct, 0)} de sus ${F.n(w.total)} pedidos en ventas pagadas; ${w.cancelados + w.rechazados} se perdieron por abandono o pago rechazado.`, base: '21 · pedidos pagados ÷ creados' });
+        const P = C.potenciales(c); if (P.aplica && P.potenciales.length) out.push({ t: `Hay ${N(P.caliente + P.tibio, 'cliente potencial activo', 'clientes potenciales activos')} en la web (${N(P.caliente, 'caliente', 'calientes')}) que aún no ${pl(P.caliente + P.tibio, 'compra', 'compran')}${c.local ? ' en ' + F.local(c.local) : ''}; dejaron ${F.money0(P.monto_sin_pagar)} en pedidos sin pagar.`, base: '24 · registrados sin compra pagada al corte' });
         const pa = C.pareto(mesDe(c), c.branch); if (pa.total) out.push({ t: `En ${F.mes(pa.mes)}, ${pa.vital} de ${pa.rows.length} productos explican el 80 % de las unidades vendidas: son los que no pueden faltar.`, base: 'Pareto · unidades acumuladas' });
         return out;
       },
@@ -427,7 +460,7 @@
           const bajo = v.puntualidad_pct < METAS.puntualidad.meta;
           out.push({ t: `Se entrega a tiempo ${F.pct(v.puntualidad_pct, 0)} de los pedidos${bajo ? `, lejos de la meta propuesta de ${METAS.puntualidad.meta} %` : ', dentro de la meta propuesta'}.` + (cap.franjas ? (bajo && cap.utilizacion_pct < 50 ? ` Como la capacidad se usa solo al ${F.pct(cap.utilizacion_pct)}, el retraso no viene de falta de capacidad: revisar la promesa de tiempo y la preparación.` : '') : ' (Sin datos de capacidad en estas fechas para saber si el retraso es por saturación.)'), base: '3.7.3.1 + 3.7.3.2 · puntualidad frente a utilización' });
         }
-        if (s.respuestas) out.push({ t: `La satisfacción es ${F.pct(s.csat_pct, 0)} (${s.respuestas} respuestas). Con muestras pequeñas, mirar la tendencia y no una sola semana.`, base: '3.7.4.3 · CSAT' });
+        if (s.respuestas) out.push({ t: `La satisfacción es ${F.pct(s.csat_pct, 0)} (${N(s.respuestas, 'respuesta', 'respuestas')}). Con muestras pequeñas, mirar la tendencia y no una sola semana.`, base: '3.7.4.3 · CSAT' });
         return out;
       },
       charts(c) {
@@ -455,7 +488,7 @@
                 info: { mide: 'Pagos web aprobados que aún no generaron pedido y factura en Dolibarr (sync_failed).', calculo: 'Pagos aprobados hasta el corte sin sincronización hasta el corte (reporte 22).', fuente: 'sbpe_web_pedido · ' + f, ojo: 'No es un pago rechazado: el cliente ya pagó.' } },
               { label: 'Incidencias abiertas', valor: F.n(w.abiertas_corte.length), sub: `${F.n(w.incidencias.length)} registradas en el período`, estado: w.abiertas_corte.length ? { cls: 'warn', txt: 'Por atender' } : { cls: 'good', txt: 'Sin pendientes' },
                 info: { mide: 'Problemas de integración aún sin cerrar al corte: sincronización, correo, comprobante, avisos de pago.', calculo: 'Abiertas antes del corte y sin cierre hasta el corte (reporte 23).', fuente: 'sbpe_web_incidencia · ' + f, ojo: 'Incluye incidencias abiertas antes del período elegido.' } },
-              { label: 'Comprobantes pendientes', valor: F.n(w.comprobantes_pendientes.length), sub: `${w.correos_pendientes.length} correos de comprobante sin enviar`, estado: w.comprobantes_pendientes.length + w.correos_pendientes.length ? { cls: 'warn', txt: 'Revisar' } : { cls: 'good', txt: 'Al día' },
+              { label: 'Comprobantes pendientes', valor: F.n(w.comprobantes_pendientes.length), sub: `${N(w.correos_pendientes.length, 'correo', 'correos')} de comprobante sin enviar`, estado: w.comprobantes_pendientes.length + w.correos_pendientes.length ? { cls: 'warn', txt: 'Revisar' } : { cls: 'good', txt: 'Al día' },
                 info: { mide: 'Compras integradas sin comprobante interno generado al corte.', calculo: 'Integradas hasta el corte sin comprobante hasta el corte (reporte 23).', fuente: 'sbpe_web_pedido · ' + f, ojo: 'Un comprobante registrado no prueba que el PDF sea legible; un correo enviado no prueba que llegó.' } }
             ]; })()
         ];
@@ -463,8 +496,8 @@
       lectura(c) {
         const d = C.disponibilidad(c), w = C.web(c), out = [];
         if (w.aplica && (w.total || w.pendientes_corte.length)) {
-          out.push({ t: w.pendientes_corte.length ? `Hay ${w.pendientes_corte.length} pagos web aprobados que no llegaron a Dolibarr (sin pedido, factura ni descuento de stock). Es lo primero que TI debe regularizar: el dinero ya entró y el inventario está sobrestimado.` : `Las ${F.n(w.integrados)} compras web pagadas del período quedaron registradas en Dolibarr (mediana ${F.n(w.sync_mediana_s, 0)} s).`, base: '22 · pagos aprobados sin sincronizar al corte' });
-          out.push({ t: `${w.abiertas_corte.length} incidencias de integración siguen abiertas; además hay ${w.comprobantes_pendientes.length} comprobantes y ${w.correos_pendientes.length} correos pendientes.`, base: '23 · incidencias abiertas al corte' });
+          out.push({ t: w.pendientes_corte.length ? `Hay ${N(w.pendientes_corte.length, 'pago web aprobado que no llegó', 'pagos web aprobados que no llegaron')} a Dolibarr (sin pedido, factura ni descuento de stock). Es lo primero que TI debe regularizar: el dinero ya entró y el inventario está sobrestimado.` : `${pl(w.integrados, 'La compra web pagada del período quedó registrada', 'Las ' + F.n(w.integrados) + ' compras web pagadas del período quedaron registradas')} en Dolibarr (mediana ${F.n(w.sync_mediana_s, 0)} s).`, base: '22 · pagos aprobados sin sincronizar al corte' });
+          out.push({ t: `${N(w.abiertas_corte.length, 'incidencia de integración sigue abierta', 'incidencias de integración siguen abiertas')}; además hay ${N(w.comprobantes_pendientes.length, 'comprobante', 'comprobantes')} y ${N(w.correos_pendientes.length, 'correo pendiente', 'correos pendientes')}.`, base: '23 · incidencias abiertas al corte' });
         }
         if (d.disponibilidad_pct == null) return out.concat([{ t: 'No hay monitoreo en este período. Sin medición no se asume 100 %.', base: '3.7.5.2' }]);
         const s = [...d.porServicio].sort((a, b) => a.disponibilidad_pct - b.disponibilidad_pct);
