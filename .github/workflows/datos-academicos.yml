@@ -1,0 +1,24 @@
+name: Validar generador de datos académicos
+on:
+  pull_request:
+    paths:
+      - 'scripts/academic/**'
+      - 'docs/datos-enero-2026.md'
+      - '.github/workflows/datos-academicos.yml'
+  push:
+    branches: [main, 'datos/**']
+    paths:
+      - 'scripts/academic/**'
+      - '.github/workflows/datos-academicos.yml'
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pruebas del mes y conciliación de movimientos
+        run: python -m unittest discover -s scripts/academic -p 'test_*.py' -v
+      - name: Sintaxis PHP 8.3
+        run: docker run --rm -v "$PWD:/workspace:ro" -w /workspace php:8.3-cli sh -c 'for file in scripts/academic/*.php; do php -l "$file" || exit 1; done'
