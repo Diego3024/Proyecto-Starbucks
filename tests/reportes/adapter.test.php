@@ -40,6 +40,7 @@ expectPortal($data['audits'][2]['status']==='amount_mismatch','Partial assigned 
 expectPortal($data['payments'][2]['status']==='failed','Sync failures count as errors rather than ordinary pending payments');
 expectPortal(count($data['emails'])===2 && $data['emails'][0]['period']==='2026-07','Sent email timeline uses the recorded send date');
 expectPortal($data['emails'][0]['recipient']==='a***@example.invalid','Email local part is masked');
+expectPortal(sb_portal_mask_email('private free text')==='No registrado','Malformed email is never returned as unmasked free text');
 expectPortal(strpos(json_encode($data),'private ')===false,'Provider and SMTP responses are not disclosed');
 expectPortal($data['notifications'][0]['environment']==='production','Unique provider reference links event environment');
 expectPortal($data['notifications'][1]['environment']==='unknown','Ambiguous provider reference does not attribute another environment');

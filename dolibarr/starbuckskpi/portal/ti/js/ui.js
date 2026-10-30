@@ -91,7 +91,7 @@
             [
               { id: "all", name: "Todas las pasarelas" },
               { id: "mercadopago", name: "Mercado Pago" },
-              
+
             ],
             state.gateway,
           )

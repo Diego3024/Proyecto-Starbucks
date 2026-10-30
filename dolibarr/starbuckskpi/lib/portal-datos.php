@@ -24,6 +24,11 @@ function sb_portal_table($db, $name)
     return $tables[$name];
 }
 function sb_portal_cents($value) { return $value === null ? null : (int) round((float) $value * 100); }
+function sb_portal_mask_email($value)
+{
+    if (!is_string($value) || !filter_var($value, FILTER_VALIDATE_EMAIL)) return 'No registrado';
+    return preg_replace('/(^.).*(@.*$)/u','$1***$2',$value);
+}
 function sb_portal_periods($min, $max)
 {
     $periods = array();
@@ -196,7 +201,7 @@ function sb_portal_tecnica($db,$entity)
         if($r['provider_id'])$byProvider[$r['provider_id']][]=$row;
         if($r['status']==='paid'){
             $emailStatus=$r['mail_status']==='sent' ? 'sent' : (in_array($r['mail_status'],array('pending','sending'),true) ? 'pending' : 'error');
-            $recipient=$r['buyer_email'] ? preg_replace('/(^.).*(@.*$)/u','$1***$2',$r['buyer_email']) : 'No registrado';
+            $recipient=sb_portal_mask_email($r['buyer_email']);
             $mailDate=$emailStatus==='sent' && $r['mail_sent_at'] ? substr($r['mail_sent_at'],0,10) : $date;
             $data['emails'][]=array_merge($row,array('date'=>$mailDate,'period'=>substr($mailDate,0,7),'status'=>$emailStatus,'statusLabel'=>array('sent'=>'Enviado','pending'=>'Pendiente','error'=>'Con error')[$emailStatus],
                 'recipient'=>$recipient,'attempts'=>(int)$r['mail_attempts'],'sentAt'=>$r['mail_sent_at'] ? str_replace(' ','T',$r['mail_sent_at']).'-05:00' : null,
