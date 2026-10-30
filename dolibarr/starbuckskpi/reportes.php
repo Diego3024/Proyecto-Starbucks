@@ -14,8 +14,12 @@ $page=GETPOST('reporte','aZ09'); if(!is_string($page) || !isset($pages[$area][$p
 $areaNames=array('direccion'=>'Alta dirección','operaciones'=>'Área operativa','ti'=>'Área técnica');
 header('Cache-Control: private, no-store');
 header('X-Content-Type-Options: nosniff');
+// El historial completo (ventas y kárdex) no cabe en 128 MB con los datos 2025–2026; margen solo para esta página.
+if (function_exists('ini_get') && (int) ini_get('memory_limit') > 0 && (int) ini_get('memory_limit') < 512) @ini_set('memory_limit', '512M');
 try {
     $data=sb_portal_dataset($db,(int)$conf->entity,$area);
+    // Cada página operativa consulta solo SB.data[página] y el catálogo: no se envía el resto (antes 25 MB por página).
+    if ($area==='operaciones') foreach ($data['payload']['data'] as $key=>$rows) if ($key!=='products' && $key!==$page) $data['payload']['data'][$key]=array();
 } catch(Throwable $e) {
     dol_syslog('Portal reportes: '.$e->getMessage(), LOG_ERR);
     http_response_code(503);
