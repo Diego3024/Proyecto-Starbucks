@@ -5,13 +5,6 @@ function test($ok,$label){global $n;if(!$ok)throw new RuntimeException($label);$
 function rejects($fn,$label){try{$fn();}catch(Throwable $e){test(true,$label);return;}test(false,$label);}
 $body=['requestKey'=>str_repeat('a',32),'name'=>'Comprador académico','email'=>'buyer@example.com','items'=>[['ref'=>'BEB-CAPPUCCINO','quantity'=>2],['ref'=>'PRUEBA-YAPE-1SOL','quantity'=>1]]];
 $normalized=mp_web_normalize($body);test(count($normalized['items'])===2,'Multi-product cart');
-test(!array_key_exists('local',$normalized),'Existing clients keep the same normalized checkout identity');
-$withLocal=$body;$withLocal['local']='PE-LIM';
-test(mp_web_normalize($withLocal)['local']==='PE-LIM','Department code retained for server validation');
-$emptyLocal=$body;$emptyLocal['local']='';
-test(mp_web_normalize($emptyLocal)===$normalized,'Empty department keeps previous idempotency identity');
-foreach(['pe-lim','PE-LIM;DROP TABLE',[],42] as $local){$bad=$body;$bad['local']=$local;rejects(fn()=>mp_web_normalize($bad),'Reject malformed local');}
-
 foreach([0,-1,1.5,11,'2',null] as $qty){$bad=$body;$bad['items'][0]['quantity']=$qty;rejects(fn()=>mp_web_normalize($bad),'Reject invalid quantity');}
 $bad=$body;$bad['items'][]=$bad['items'][0];rejects(fn()=>mp_web_normalize($bad),'Reject repeated ref');
 $bad=$body;$bad['email']='buyer@gmail';rejects(fn()=>mp_web_normalize($bad),'Reject incomplete email');

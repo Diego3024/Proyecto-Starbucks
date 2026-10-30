@@ -179,4 +179,4 @@ El dashboard v1.2.0 de 23 reportes está incluido en el repositorio. Para instal
 
 Los generadores EXT2526 y EXT2526P son fuentes del trabajo realizado, **no instaladores portables**: conservan IDs y relaciones de la laptop. El respaldo actual confirma ambas marcas y las tablas de locales/registros. No repetir las cargas en la base principal. Resolver los IDs y validar una migración en una copia nueva antes de usarlos en otro equipo.
 
-Los datasets y referencias SQL exportados del prototipo se mantienen fuera de Git. Una instalación solo de reportes puede funcionar sin tablas operativas de pagos: la fuente real se declara no disponible, conservando las consultas académicas.
+Los datasets y referencias SQL exportados del prototipo se mantienen fuera de Git. El código actual de reportes requiere también las estructuras operativas de integración, aunque estén vacías y con cobros deshabilitados. Prepararlas en la VM según agente.md; no se comparten credenciales ni datos de producción.

@@ -13,7 +13,7 @@ const SB_REP_TEXTO = array('fecha','inicio','fin','apertura','cierre','prometida
     'sincronizado_en','cerrado_en','comprobante','comprobante_en','correo_estado','correo_enviado_en','intentado_en','resultado','detalle','tipo',
     'abierta_en','cerrada_en','fuente','entorno');
 
-function sb_rep_queries($from, $to, $entity = 1, $operacionReal = true)
+function sb_rep_queries($from, $to, $entity = 1)
 {
     $ctx = array('from'=>$from, 'to'=>$to, 'end'=>date('Y-m-d', strtotime($to.' +1 day')), 'cutoff'=>$to.' 23:59:59', 'branch'=>0, 'entity'=>(int) $entity);
     $e = (int) $entity; $fin = $ctx['end'].' 00:00:00'; $lote = "'SBPEDEMO261023'";
@@ -89,12 +89,6 @@ function sb_rep_queries($from, $to, $entity = 1, $operacionReal = true)
         FROM llx_demomercadopago_sale s JOIN llx_demomp_web_cart w ON w.sale_id=s.rowid WHERE s.entity=$e AND s.status='paid' AND s.receipt_file IS NULL
         UNION ALL SELECT 'real', NULL, 0, 'WEBHOOK_REINTENTO', DATE_FORMAT(h.datec,'%Y-%m-%d %H:%i:%s'), IF(h.status='done',DATE_FORMAT(h.datec,'%Y-%m-%d %H:%i:%s'),NULL), 'Aviso de pago con error o en cola'
         FROM llx_demomp_webhook_inbox h WHERE h.entity=$e AND (h.status<>'done' OR h.error_message IS NOT NULL)";
-    if (!$operacionReal) {
-        // Las tablas operativas son opcionales en una VM dedicada a reportes.
-        foreach (array('web_pedidos', 'web_incidencias') as $name) {
-            $q[$name] = explode('UNION ALL', $q[$name], 2)[0];
-        }
-    }
     return $q;
 }
 
@@ -128,21 +122,17 @@ function sb_rep_tabla($rows)
 function sb_rep_dataset($db, $entity = 1, $refrescar = false)
 {
     $rango = sb_rep_rango($db, $entity);
-    $tablas = sb_pe_rows($db, "SELECT COUNT(*) n FROM information_schema.tables WHERE table_schema=DATABASE()
-        AND table_name IN ('llx_demomercadopago_sale','llx_demomp_web_cart','llx_demomp_webhook_inbox')");
-    $operacionReal = (int) $tablas[0]['n'] === 3;
-    $ultimaOperacion = $operacionReal ? '(SELECT COALESCE(MAX(rowid),0) FROM llx_demomercadopago_sale)' : '0';
     $huella = sb_pe_rows($db, "SELECT CONCAT_WS('-',(SELECT MAX(rowid) FROM llx_facture),(SELECT COUNT(*) FROM sbpe_venta),(SELECT COALESCE(MAX(id),0) FROM sbpe_web_pedido),
-        $ultimaOperacion,(SELECT COALESCE(SUM(reel),0) FROM llx_product_stock),(SELECT COUNT(*) FROM llx_ticket)) h")[0]['h'];
+        (SELECT COALESCE(MAX(rowid),0) FROM llx_demomercadopago_sale),(SELECT COALESCE(SUM(reel),0) FROM llx_product_stock),(SELECT COUNT(*) FROM llx_ticket)) h")[0]['h'];
     $dir = (defined('DOL_DATA_ROOT') ? DOL_DATA_ROOT : sys_get_temp_dir()).'/starbuckskpi';
     $file = $dir.'/reportes-datos-'.(int) $entity.'.json';
     if (!$refrescar && is_readable($file)) {
         $c = json_decode((string) file_get_contents($file), true);
-        if (is_array($c) && ($c['meta']['huella'] ?? '') === $huella && ($c['meta']['operacion_real_disponible'] ?? null) === $operacionReal && time() - (int) ($c['meta']['generado_ts'] ?? 0) < 900) return $c;
+        if (is_array($c) && ($c['meta']['huella'] ?? '') === $huella && time() - (int) ($c['meta']['generado_ts'] ?? 0) < 900) return $c;
     }
     $data = array();
-    foreach (sb_rep_queries($rango['desde'], $rango['hasta'], $entity, $operacionReal) as $name => $sql) $data[$name] = sb_rep_tabla(sb_pe_rows($db, $sql));
-    $data['meta'] = array('operacion_real_disponible'=>$operacionReal, 'lote'=>'SBPEDEMO261023', 'desde'=>$rango['desde'], 'hasta'=>$rango['hasta'], 'corte'=>$rango['hasta'].' 23:59:59', 'stock_date'=>$rango['hasta'],
+    foreach (sb_rep_queries($rango['desde'], $rango['hasta'], $entity) as $name => $sql) $data[$name] = sb_rep_tabla(sb_pe_rows($db, $sql));
+    $data['meta'] = array('lote'=>'SBPEDEMO261023', 'desde'=>$rango['desde'], 'hasta'=>$rango['hasta'], 'corte'=>$rango['hasta'].' 23:59:59', 'stock_date'=>$rango['hasta'],
         'moneda'=>'PEN', 'generado'=>date('c'), 'generado_ts'=>time(), 'huella'=>$huella,
         'aviso'=>'Datos sintéticos académicos; no son operaciones reales de Starbucks Perú.');
     if (!is_dir($dir)) @mkdir($dir, 0770, true);

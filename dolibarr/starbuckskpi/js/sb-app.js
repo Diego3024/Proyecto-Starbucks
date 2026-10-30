@@ -254,7 +254,6 @@
     TABS.forEach(t => $('#tab-' + t.key).setAttribute('aria-selected', String(t.key === state.area)));
     $('#sb-context').innerHTML = (c.error ? `<span class="sb-error">${esc(c.error)}</span> ` : '') + `Período: <b>${F.date(c.from)} – ${F.date(c.to)}</b> (${c.days} días) · ${state.sede ? 'Sede ' + esc(F.sede(state.sede)) : 'Todas las sedes'} · ${c.canal ? 'Canal ' + esc(F.canal(c.canal)) : 'Todos los canales'} · comparado con ${F.date(p.from)} – ${F.date(p.to)}${c.comparar === 'anio' ? ' (año anterior)' : ''} · datos web: ${c.web === 'real' ? 'operación real' : 'simulación'} · PEN, sin IGV.`;
     $('#sb-badge').textContent = 'Datos sintéticos · ' + F.date(meta.desde) + ' – ' + F.date(meta.hasta);
-    if (c.web === 'real' && meta.operacion_real_disponible === false) $('#sb-context').append(' Operación real no disponible: esta instalación solo tiene fuentes académicas.');
     if (state.area === 'predictivo') predictiveView(c);
     else if (state.area === 'guia') guideView();
     else areaView(K.AREAS.find(a => a.key === state.area) || K.AREAS[0], c, p);

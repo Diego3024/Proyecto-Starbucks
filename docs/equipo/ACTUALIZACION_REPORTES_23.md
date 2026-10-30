@@ -22,7 +22,7 @@ mariadb -u sb_equipo -p dolibarr_equipo < dolibarr\starbuckskpi\sql\04_estructur
 5. En una instalación nueva, activar el módulo crea el menú actual. Si se actualiza una instalación anterior que conserva el menú viejo, respaldar y aplicar `sql/06_menu_reportes.sql` en su base (está preparado para `llx_`/entidad 1), o revisar la reactivación del módulo y sus permisos. La reversión del menú está en `06_menu_reportes_revertir.sql`; no revierte datos ni todo el dashboard.
 6. Abrir `/dolibarr/custom/starbuckskpi/reportes.php?area=direccion` con sesión y permiso de consulta. Si cambia el alias de Apache, adaptar la URL. `index.php` mantiene una redirección de compatibilidad.
 
-Una instalación dedicada a reportes no necesita las tablas de pagos de `demomercadopago`: el servidor detecta si faltan y excluye esas consultas. La fuente «Operación real» muestra un aviso de no disponible. Los reportes web académicos estarán vacíos hasta cargar un fixture adecuado en `sbpe_web_*`.
+El dashboard actual requiere también estructuras de `demomercadopago` aunque no se habiliten cobros. Antes de abrirlo, seguir la sección 7.1 de [agente.md](../../agente.md): módulo, bandeja de webhooks vacía, inicializador propio y estructura académica 04. No se alteró el código del proyecto para omitir esa dependencia. No se necesitan las credenciales del responsable para preparar estructuras locales; los cobros deben permanecer deshabilitados.
 
 ## Datos completos de la laptop y límites
 
@@ -41,12 +41,11 @@ En una copia independiente, instalar la integración con credenciales propias, r
 ## Validación
 
 ```text
-php scripts/reportes-peru/verificar_fuentes_opcionales.php
 npm run typecheck
 npm run test:payments
 npm run build
 ```
 
-El primer test verifica construcción de consultas sin base ni cobros. El verificador de cohorte y ABC/Pareto de `scripts/dev/comprobar-reportes.php` necesita la conexión propia por variables de entorno. Las pruebas del prototipo requieren generar localmente sus datasets y referencias; no se versionan exportaciones de la operación.
+El verificador de cohorte y ABC/Pareto de `scripts/dev/comprobar-reportes.php` necesita la conexión propia por variables de entorno. Las pruebas del prototipo requieren generar localmente sus datasets y referencias; no se versionan exportaciones de la operación.
 
-Antes de aceptar la instalación: probar sesión/permisos, cinco pestañas, todas/una sede, fechas con datos y vacías, filtros de canal, comparación anual, gráficos/tablas/CSV, operación real ausente y fuentes académicas vacías. Las verificaciones de la laptop no sustituyen esta prueba en Windows o una VM nueva.
+Antes de aceptar la instalación: probar sesión/permisos, cinco pestañas, todas/una sede, fechas con datos y vacías, filtros de canal, comparación anual, gráficos/tablas/CSV, estructuras de integración presentes y fuentes académicas vacías. Las verificaciones de la laptop no sustituyen esta prueba en Windows o una VM nueva.

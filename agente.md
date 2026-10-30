@@ -1,6 +1,6 @@
 # Continuidad del equipo — Starbucks Perú + Dolibarr
 
-**Actualizado: 29 de octubre de 2026, America/Lima.** Versión para compartir con compañeros. No incluye configuración privada, contraseñas ni respaldos operativos. Las rutas de ejemplo deben adaptarse al equipo de cada integrante.
+**Actualizado: 29 de octubre de 2026, America/Lima.** Versión personalizada para compañeros que instalarán Ubuntu en una máquina virtual sobre sus propios dispositivos. No incluye configuración privada, contraseñas ni respaldos operativos. Las rutas de ejemplo deben adaptarse al equipo de cada integrante.
 
 ## 1. Empezar aquí y distinguir versiones
 
@@ -15,7 +15,7 @@ Repositorio del equipo: [Diego3024/Proyecto-Starbucks](https://github.com/Diego3
 | Reportes | 23 reportes y cinco pestañas | Código incluido; instalar módulo y estructura web según la guía de actualización |
 | Datos | Cohorte original + extensiones EXT2526 y EXT2526P presentes en el respaldo actual | La cohorte original es portable; generadores de extensiones requieren adaptar IDs y probar su migración |
 | Tienda | Catálogo, carrito, Barista y checkout con selector de local | Usar claves y almacén propios; producción de pagos deshabilitada |
-| Tablas operativas | Existen en la laptop | Son opcionales para el dashboard; una instalación solo de reportes muestra operación real no disponible |
+| Tablas operativas | Existen en la laptop | El código actual de reportes también consulta esas tablas: preparar sus estructuras vacías, con cobros deshabilitados, según la sección 7 |
 
 Para instalar la versión nueva, leer [ACTUALIZACION_REPORTES_23.md](docs/equipo/ACTUALIZACION_REPORTES_23.md). La primera carga de la cohorte aporta 2.160 ventas; **clonar código no copia las extensiones ni reproduce todas las cifras de la laptop**. No resolver esa diferencia compartiendo la base privada. Los datasets exportados de la operación quedan fuera de Git.
 
@@ -46,10 +46,10 @@ La tienda tiene servidor y API; no es una página estática incrustada en Doliba
 - Referencia del proyecto: Dolibarr **24.0.1**, Node **24**, PHP y MariaDB. Para reproducir el entorno, preferir PHP 8.3 y MariaDB 10.11 de Ubuntu 24.04; registrar las versiones realmente instaladas. No actualizar el núcleo Dolibarr por separado durante el trabajo del equipo.
 - La carga y los reportes se prepararon para **MariaDB**, prefijo `llx_`, entidad 1, PEN y America/Lima. La compatibilidad general de Dolibarr con otros motores no vuelve portables estos SQL.
 - El repositorio contiene la tienda y los módulos `dolibarr/starbuckskpi` y `dolibarr/demomercadopago`; **no contiene el núcleo oficial de Dolibarr ni la base privada**.
-- Para reportes no necesitan Node, Mercado Pago, Gemini, SMTP, Vercel ni Cloudflare. La tienda se instala solo si van a desarrollar su integración.
+- Para reportes no necesitan Node, Mercado Pago, Gemini, SMTP, Vercel ni Cloudflare. La tienda se instala si van a desarrollar su integración o utilizar el chatbot.
 - `127.0.0.1` de Windows y de la VM son máquinas distintas. Usar el navegador dentro de Ubuntu cuando los servidores estén allí.
 
-## 3. Opción A: Windows con Ubuntu en una VM
+## 3. Entorno del equipo: Ubuntu dentro de una VM
 
 Es la ruta propuesta para el equipo. Usar Ubuntu Desktop **24.04 LTS AMD64** en VirtualBox; VMware también sirve si ya lo utilizan. Descargar desde los sitios oficiales. Recursos orientativos: 2 CPU, 4 GB RAM, 40 GB de disco; ajustar a la laptop. Red NAT y repositorio en el disco de Ubuntu, fuera de OneDrive y carpetas compartidas.
 
@@ -88,27 +88,19 @@ sudo bash scripts/dev/copiar-reportes.sh /var/www/dolibarr/htdocs
 
 En Configuración → Módulos, activar **StarbucksDashboards** y conceder **Consultar dashboards Starbucks**. Continuar con la carga inicial de la sección 5 y luego con `docs/equipo/ACTUALIZACION_REPORTES_23.md` para crear la estructura web del dashboard nuevo. No usar los instaladores con rutas fijas de la laptop principal como instaladores generales de la VM.
 
-## 4. Opción B: Windows nativo
+## 4. Plan de instalación y alcance que pueden reproducir
 
-Se puede instalar Dolibarr con Apache, PHP y MariaDB en Windows. La documentación oficial ofrece instalación manual y DoliWamp; si se usa un paquete, verificar sus versiones y que no compita con otro Apache/MariaDB ya instalado. Para esta réplica se mantiene Dolibarr 24.0.1; un instalador que entregue otra versión no demuestra equivalencia con el proyecto.
+Todos los comandos de esta versión personalizada se ejecutan **dentro de Ubuntu**. Si el anfitrión es Windows, allí solo se instala/abre VirtualBox o VMware. No necesitan instalar otro Apache, PHP, MariaDB o Node en el anfitrión.
 
-1. Instalar Git, Python 3 y el conjunto Apache/PHP/MariaDB. Comprobar `php -v`, `php -m` y `mariadb --version` en la consola del entorno. PHP de consola y PHP de Apache deben usar extensiones compatibles: mysqli, curl, gd, intl, mbstring, xml, zip y bcmath. Configurar America/Lima.
-2. Clonar el repositorio, por ejemplo en `C:\proyectos\Proyecto-Starbucks`, con la cuenta propia. Instalar el núcleo oficial 24.0.1 en otra carpeta y apuntar Apache a su `htdocs` o configurar un alias local.
-3. Crear `dolibarr_equipo` y su usuario local mediante MariaDB. Completar el instalador web con prefijo `llx_`; usar un directorio de documentos fuera del directorio público. Proteger `conf.php`, cerrar el instalador con `install.lock` y activar los módulos nativos enumerados en la sección 3.
-4. Crear el paquete de reportes desde PowerShell en la raíz del repositorio:
+Orden: Ubuntu → paquetes → núcleo Dolibarr → base/usuario/administrador propios → módulos nativos → almacén local → cohorte base → estructuras de integración vacías → módulos del proyecto → tienda Node opcional → Gemini opcional → verificaciones y respaldo.
 
-```powershell
-Set-Location C:\proyectos\Proyecto-Starbucks
-py -3 scripts/dev/package-reportes.py
-```
+En una base nueva, crear primero un almacén activo propio y comprobar si su ID es 1: el inicializador web actual usa ese ID y el administrador configurador. No usar ese inicializador sin revisar el almacén si se parte de una instalación previa. No sustituirlo por una clave o un almacén de la laptop del responsable.
 
-5. Cargar `artifacts/module_starbuckskpi-equipo.zip` desde **Configuración → Módulos → Instalar módulo externo**. Si esa instalación no admite carga de módulos, extraer solo la carpeta `starbuckskpi` en `htdocs\custom\starbuckskpi` del núcleo elegido; respaldar cualquier módulo previo. Evitar duplicar el directorio (`starbuckskpi\starbuckskpi`). Activar StarbucksDashboards y su permiso de consulta.
-6. Importar y verificar la cohorte en MariaDB siguiendo la sección 5. No pegar SQL directamente en PowerShell ni ejecutar los scripts Bash/systemctl de Linux en Windows.
-7. Abrir la URL local configurada. Con un alias `/dolibarr`, el dashboard actual abre `http://localhost/dolibarr/custom/starbuckskpi/reportes.php?area=direccion`. Crear antes la estructura web como indica la guía de actualización.
+**Qué podrán utilizar sin secretos del responsable:** Dolibarr y sus operaciones académicas nativas; reportes con la cohorte disponible; interfaz y catálogo de la tienda si preparan el puente y stock locales; chatbot si obtienen su propia clave Gemini. **Qué no se copia automáticamente:** credenciales de Mercado Pago, SMTP, sesión Vercel, usuarios privados, datos de producción y las extensiones de datos aplicadas en la laptop.
 
-Los nombres y ubicaciones de servicios Windows dependen del instalador. Usar su panel o `services.msc`, identificar Apache y MariaDB de esta instalación y detener esos servicios al terminar. No copiar nombres de servicio de Linux ni detener otros servidores del equipo por coincidencia de nombre.
+La pasarela no quedará operativa para cobros reales solo por clonar el proyecto. El catálogo y el chatbot pueden utilizarse manteniendo cobros deshabilitados. Las facturas académicas sin pago son un resultado esperado.
 
-**Validación pendiente:** no se ha ejecutado una instalación completa nueva de Windows nativo o VirtualBox en esta entrega. El primer integrante debe registrar sus versiones, errores y resultados antes de afirmar que el recorrido fue validado allí.
+No se ejecutó aquí una instalación limpia en VirtualBox o VMware: registrar versiones y resultados del primer integrante. Los 23 reportes tienen código publicado, pero reproducir todas las cifras del historial ampliado requiere una migración de datos portable aún pendiente.
 
 ## 5. Base académica: primera instalación independiente
 
@@ -142,19 +134,6 @@ sudo mariadb dolibarr_equipo < \
 
 Ejecutar una orden a la vez y revisar su resultado antes de pasar a la siguiente. Si falla la importación, no ejecutar la verificación como si hubiese terminado bien ni reintentar a ciegas.
 
-### Windows
-
-Abrir **CMD** desde la raíz del repositorio; no usar la redirección `<` de estos ejemplos en PowerShell. Ajustar el ejecutable si MariaDB no está en PATH. El usuario `sb_equipo` debe ser el creado para esta base y tener permisos locales para tablas, vistas y rutinas. `-p` solicita la contraseña sin escribirla en el comando:
-
-```bat
-mkdir runtime\backups
-mariadb-dump -u sb_equipo -p --single-transaction --routines dolibarr_equipo > runtime\backups\antes-cohorte.sql
-mariadb -u sb_equipo -p dolibarr_equipo < dolibarr\starbuckskpi\sql\01_cargar_descriptivos_peru_adaptado.sql
-mariadb -u sb_equipo -p dolibarr_equipo < dolibarr\starbuckskpi\sql\03_verificar_descriptivos_peru.sql
-```
-
-Revisar cada salida antes de ejecutar la siguiente orden. Guardar los dumps en una carpeta local con acceso restringido; nunca adjuntarlos al repositorio.
-
 El SQL adaptado carga **2.160 pedidos/facturas, 120 clientes y seis sedes ficticias**, con S/ 94.717,20 netos y S/ 111.766,35 con IGV. Las facturas no están pagadas. No hay cobros ni correos. `original_descriptivos_peru.sql` es una fuente para otra estructura: **no usarlo aquí**. `02_estructura_adicional_peru.sql` no debe volver a cargarse sobre la adaptación completa. La estructura SQL del 23/10 no es un instalador de la versión nueva.
 
 La VM nueva no reproduce los 51 productos vendibles ni los 62 productos totales observados en la laptop principal. La cohorte aporta ocho SKU internos no vendibles, además de lo que exista en la base local. No crear productos artificiales para forzar esos conteos.
@@ -167,9 +146,9 @@ No aplicar a otra instalación los conteos fijos de los verificadores histórico
 
 Para terminar en Ubuntu: guardar archivos, detener Node con Ctrl+C si se inició, ejecutar `sudo systemctl stop apache2 mariadb` y apagar la VM desde su menú. Un snapshot de la VM ayuda a recuperar el entorno, pero no sustituye los commits ni el respaldo de base.
 
-## 7. Tienda Node e integración local opcional
+## 7. Estructuras de integración y tienda Node
 
-Instalar Node 24 en el mismo Windows o Ubuntu que Dolibarr. Desde el repositorio:
+Instalar Node 24 dentro de la misma VM Ubuntu que Dolibarr. No usar el Node del Windows anfitrión. Desde el repositorio:
 
 ```text
 npm ci
@@ -178,7 +157,37 @@ npm run test:payments
 npm run build
 ```
 
-Para configurar la tienda, copiar `.env.example` a `.env.local` (`cp` en Ubuntu; `Copy-Item` en PowerShell). Instalar y activar `dolibarr/demomercadopago` mediante el empaquetador `scripts/package-dolibarr.py`; revisar antes `storefront-setup.php`, la entidad, almacén y operador de la instalación propia. El inicializador utiliza valores de referencia de la laptop que no deben suponerse válidos en otra base.
+### 7.1 Preparar las estructuras sin credenciales de pago
+
+El dashboard actual consulta `llx_demomercadopago_sale`, `llx_demomp_web_cart` y `llx_demomp_webhook_inbox`, incluso si se elige la simulación. Su ausencia puede hacer fallar la carga completa. **No se modificó el código del responsable para eliminar esa dependencia.** En una VM nueva hay que preparar también estas estructuras, sin activar los cobros:
+
+1. Activar además el módulo nativo Bancos/Cajas, dependencia de DemoMercadoPago. Crear el paquete con `python3 scripts/package-dolibarr.py`, instalar `artifacts/module_demomercadopago-1.4.0.zip` desde Configuración → Módulos → Instalar módulo externo y activar DemoMercadoPago. Esto crea la tabla base de ventas del módulo; no copia sus credenciales.
+2. El inicializador de tienda necesita una tabla de bandeja de webhooks antes de ampliar su esquema. En el cliente MariaDB de **su base nueva**, crearla vacía usando la estructura que ya contiene `dolibarr/demomercadopago/production.php`. No es necesario guardar credenciales en esa pantalla:
+
+```sql
+USE dolibarr_equipo;
+CREATE TABLE IF NOT EXISTS llx_demomp_webhook_inbox (
+ rowid INTEGER NOT NULL AUTO_INCREMENT PRIMARY KEY,
+ entity INTEGER NOT NULL,
+ event_key CHAR(64) NOT NULL,
+ provider_id VARCHAR(128) NOT NULL,
+ datec DATETIME NOT NULL,
+ status VARCHAR(24) NOT NULL,
+ error_message VARCHAR(255) DEFAULT NULL,
+ UNIQUE KEY uk_mp_event(entity,event_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+```
+
+3. Entrar como su administrador en `http://localhost/dolibarr/custom/demomercadopago/storefront-setup.php`. Revisar antes el almacén activo ID 1, entidad y operador. Pulsar **Preparar conexión y referencias del catálogo** una vez. El inicializador amplía las columnas de ventas/webhooks, crea la tabla de carritos, genera una clave privada propia del puente y crea referencias faltantes con stock cero. No cobra. El intento de consultar límites Yape sin token se descarta y conserva el mínimo local; no hace falta copiar un token del responsable.
+4. Mantener **cobros reales deshabilitados** (`DEMOMP_LIVE_ENABLED` ausente o 0). Habilitar el puente de catálogo no significa habilitar producción de pagos. No configurar Access Token, webhook secreto ni SMTP del responsable, ni iniciar conciliadores.
+5. Después, y solo en esta VM, aplicar `dolibarr/starbuckskpi/sql/04_estructura_web_simulada.sql` para las tablas académicas de reportes. Si se quiere el selector de departamentos, revisar el mapa de sedes de `dolibarr/demomercadopago/sql/locales_web.sql` y aplicarlo en esta instalación; requiere que el carrito exista. No contiene credenciales, pero asume IDs de sedes que deben corresponder a la cohorte local.
+6. Con esas estructuras existentes, las fuentes web vacías no equivalen a un pago ni a un fixture completo. Abrir los reportes y comprobar ausencia de registros sin inventar cifras. Si falla, consultar logs y detenerse: no importar un dump privado como atajo.
+
+Estos pasos describen las dependencias del código actual; su recorrido de instalación completa aún debe validarse en una VM nueva. No ejecutar ninguna de estas sentencias sobre la base principal del proyecto, donde ya existen.
+
+### 7.2 Conectar la tienda local
+
+Copiar `.env.example` a `.env.local` con `cp .env.example .env.local`, o descargar la configuración privada desde **Descargar configuración privada del servidor web** en `storefront-setup.php` y guardarla con el nombre exacto `.env.local` en la raíz del repositorio. Conservar las variables de Gemini si se añaden después. No sustituir un archivo existente sin guardar sus valores locales.
 
 La URL servidor del puente debe ser local, adaptada al alias/puerto de Apache:
 
@@ -192,6 +201,35 @@ La clave se obtiene de la configuración del módulo de esa instalación; el tex
 Iniciar con `npm run dev` y abrir el origen/puerto indicado por Vite. Consultar `/api/dolibarr/catalog`: `status=connected` demuestra comunicación; stock cero no demuestra desconexión. Sin catálogo conectado se bloquean las compras. Gemini necesita una clave propia de servidor si van a trabajar en el chat.
 
 **Mantener Mercado Pago de producción, SMTP y conciliadores deshabilitados en las copias del equipo.** La tienda contiene un recorrido de pago real: no pulsar pagar para validar reportes. Para trabajar en reportes bastan las fuentes académicas. No hace falta Vercel ni Cloudflare.
+
+### 7.3 Gemini propio para el chatbot Barista (opcional)
+
+La API de Gemini es independiente de la API de Dolibarr y de Mercado Pago. Cada integrante utiliza su cuenta Google, su proyecto y su clave. Sin Gemini pueden seguir usando Dolibarr/reportes; sin credenciales de pago pueden seguir usando Gemini.
+
+1. Abrir [Google AI Studio — claves API](https://aistudio.google.com/apikey), iniciar sesión con su cuenta y revisar las condiciones. Elegir crear una clave y un proyecto propio, o usar/importar un proyecto al que ya tengan acceso. Los nombres del menú pueden variar. Guía oficial: [obtener y administrar claves](https://ai.google.dev/gemini-api/docs/api-key).
+2. Revisar en AI Studio el nivel de uso, los modelos habilitados y la cuota del proyecto. Google ofrece un nivel gratuito para ciertos modelos y límites; no significa uso ilimitado. Para este trabajo, no activar facturación ni contratar un plan por defecto. Si pide pago o el modelo no está habilitado, consultar al equipo antes de cambiar esa decisión. Referencia: [cuotas y facturación](https://ai.google.dev/gemini-api/docs/billing).
+3. Copiar la clave únicamente a su archivo `.env.local` del servidor Node, en la VM. No ponerla en PHP, el navegador, el informe o GitHub. Añadir junto a las variables del puente:
+
+```env
+GEMINI_API_KEY=PEGAR_AQUI_LA_CLAVE_PROPIA
+GEMINI_MODEL=gemini-3.1-flash-lite
+```
+
+El modelo es el configurado en el proyecto. Su [ficha oficial](https://ai.google.dev/gemini-api/docs/models/gemini-3.1-flash-lite) confirma ese identificador; verificar que la cuenta tenga acceso. No cambiar el código del chatbot para obtener una clave. `GEMINI_API_KEY` es el nombre que lee **este proyecto**, aunque otros ejemplos de Google usen otro nombre.
+
+4. Guardar `.env.local`, ejecutar `chmod 600 .env.local` y reiniciar Node. En este proyecto `npm start` carga explícitamente ese archivo tras `npm run build`. Si se usa `npm run dev` y no se toma la variable, iniciar Vite con el entorno explícito: `node --env-file=.env.local node_modules/vite/bin/vite.js dev`. Abrir la dirección que indique el proceso, siempre desde Ubuntu.
+5. Abrir el Barista y hacer una consulta breve sin datos personales. Comprobar que responde por streaming. Preguntar por productos solo después de comprobar el catálogo ERP: una respuesta de Gemini no demuestra conexión con stock/precios. No es necesario hacer una compra.
+6. Error 401/403 del proveedor: revisar clave y acceso sin mostrarla. Error de modelo: confirmar el identificador y permiso. Error 429: revisar cuota/esperar; no habilitar cobros para resolverlo. Una respuesta 404 HTML de `/api/chat` corresponde a rutas/publicación, no a una clave Gemini incorrecta. No regenerar claves sin diagnóstico.
+
+El código puede intentar un relay si falta Gemini y hay puente configurado. La VM de cada compañero debe usar una clave Gemini propia de servidor para evitar depender de servicios del responsable. No configurar un relay a la laptop del responsable.
+
+### 7.4 Catálogo, stock, pagos y correo: límites de la réplica
+
+- Los productos nuevos del inicializador tienen stock cero. Para ensayar el carrito, registrar entradas académicas de stock en su almacén mediante Dolibarr; no usar SQL para fingir una venta pagada. No comparar sus saldos con los de la laptop.
+- Con producción de pagos deshabilitada, el botón de pago puede permanecer bloqueado: eso es correcto. La web actual cobra por el recorrido de producción; no existe un interruptor público para aprobar pagos falsos.
+- Cada integrante necesitaría una cuenta propia de Mercado Pago habilitada para el flujo, sus credenciales y una configuración validada para cobrar. Esta guía **no configura ni autoriza pagos reales** ni comparte las credenciales del responsable. Las credenciales de prueba tampoco garantizan por sí solas que este checkout Yape productivo funcione.
+- La caja académica de Dolibarr es un flujo separado; cualquier simulación crea registros y solo debe usarse en la base de pruebas propia cuando corresponda. TakePOS no demuestra integración nativa Yape.
+- El envío de correo requiere SMTP propio. Sin él se pueden consultar documentos y reportes; no afirmar que un correo llegó. No copiar la contraseña de aplicación del responsable.
 
 ## 8. Contexto funcional hasta el último avance
 
@@ -271,3 +309,9 @@ Al retomar, indicar brevemente qué versión se clonó, qué está instalado y q
 - [Ubuntu 24.04 LTS](https://releases.ubuntu.com/24.04/) y [VirtualBox](https://www.virtualbox.org/).
 
 Los requisitos generales oficiales no certifican por sí solos la portabilidad de nuestros módulos, SQL o fixtures.
+
+## 11. Criterio de entrega de la VM de cada integrante
+
+Registrar: commit clonado, versiones del núcleo/PHP/MariaDB/Node, URL local, módulos y permisos, almacén propio, estado de carga, acceso a cinco pestañas, comparación gráfico/tabla/CSV, catálogo con precios/stock propios y chatbot si se configura. Informar por separado pagos deshabilitados, SMTP no configurado y extensiones de datos pendientes de adaptación. No declarar «todo operativo» solo porque abre el login.
+
+La web Vercel fue publicada, pero al verificar el 29/10 la ruta `/api/dolibarr/catalog` respondió 404 con HTML. La portada y checkout respondieron 200. Este resultado no prueba conexión al ERP ni debe atribuirse automáticamente al backend apagado; requiere revisar las rutas en una tarea posterior. No se cambió el código local para corregirlo en esta entrega. Los servicios de la laptop se conservan apagados por indicación del responsable.
