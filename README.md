@@ -1,8 +1,8 @@
 # Starbucks · Tienda web conectada a Dolibarr
 
-## Revisar cambios y actualizar Ubuntu
+## Revisar y actualizar los reportes de Dolibarr
 
-El flujo de [CI/CD para Ubuntu](docs/equipo/CI_CD_UBUNTU.md) comprueba cada Pull Request y prepara el despliegue de `main` con respaldo y recuperación de código. El despliegue empieza desactivado: el propietario debe registrar el runner de la VM y habilitarlo después de revisar el cambio. No necesita Vercel ni importa bases de datos.
+El flujo de [CI/CD de reportes Dolibarr](docs/equipo/CI_CD_DOLIBARR.md) comprueba los cambios del módulo `starbuckskpi` y prepara su despliegue desde `main` con respaldo y recuperación de código. Empieza desactivado: el propietario debe registrar el runner de la VM y habilitarlo después de la revisión. La tienda y su publicación Vercel quedan fuera de este flujo; no se importan bases de datos.
 
 ## Equipo en Windows o máquina virtual Linux
 

@@ -1,9 +1,0 @@
-FROM ubuntu@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl xz-utils python3 git libatomic1 \
- && rm -rf /var/lib/apt/lists/*
-RUN curl -fsSL https://nodejs.org/dist/v24.22.2/node-v24.22.2-linux-x64.tar.xz -o /tmp/node.tar.xz \
- && echo '48cc0e21e048790e54c0cf5749c2725005313d652651c40b7a21feb9697aaf75  /tmp/node.tar.xz' | sha256sum -c - \
- && tar -xJf /tmp/node.tar.xz -C /usr/local --strip-components=1 \
- && rm /tmp/node.tar.xz
-ENV NITRO_PRESET=node-server
-WORKDIR /workspace

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package only the Node build and the two versioned Dolibarr modules."""
+"""Package only the Dolibarr reporting module; never the storefront or secrets."""
 import argparse
 import hashlib
 import json
@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 import tarfile
 
-MODULES = ('starbuckskpi', 'demomercadopago')
+MODULES = ('starbuckskpi',)
 
 
 def private_path(path):
@@ -19,10 +19,10 @@ def package(root, sha, output):
     output = Path(output).resolve()
     if not re.fullmatch(r'[0-9a-f]{40}', sha):
         raise ValueError('Se requiere el SHA completo del commit.')
-    if not (root / '.output/server/index.mjs').is_file():
-        raise ValueError('Ejecute npm run build antes de empaquetar.')
+    if not (root / 'dolibarr/starbuckskpi/reportes.php').is_file():
+        raise ValueError('No se encontró el módulo de reportes Dolibarr.')
     files = {}
-    for directory in ['.output'] + ['dolibarr/' + m for m in MODULES]:
+    for directory in ['dolibarr/' + m for m in MODULES]:
         source = root / directory
         if not source.is_dir():
             raise ValueError('Falta ' + directory)

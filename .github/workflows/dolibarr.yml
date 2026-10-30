@@ -1,22 +1,36 @@
-name: Pruebas y despliegue Ubuntu
+name: Pruebas y despliegue Dolibarr
 
 on:
   pull_request:
     branches: [main]
+    paths:
+      - 'dolibarr/starbuckskpi/**'
+      - 'scripts/cicd/**'
+      - 'tests/cicd/**'
+      - 'infra/ubuntu/**'
+      - '.github/**'
+      - 'docs/equipo/CI_CD_DOLIBARR.md'
   push:
     branches: [main]
+    paths:
+      - 'dolibarr/starbuckskpi/**'
+      - 'scripts/cicd/**'
+      - 'tests/cicd/**'
+      - 'infra/ubuntu/**'
+      - '.github/**'
+      - 'docs/equipo/CI_CD_DOLIBARR.md'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ubuntu-${{ github.event.pull_request.number || github.ref }}
+  group: dolibarr-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
   verificar:
-    name: Verificar proyecto
+    name: Verificar reportes Dolibarr
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -29,62 +43,59 @@ jobs:
           curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint/tool.tar.gz"
           echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint/tool.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/actionlint/tool.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
-          "$RUNNER_TEMP/actionlint/actionlint" -config-file .github/actionlint.yaml .github/workflows/ubuntu.yml
-      - name: Preparar los entornos de la VM
+          "$RUNNER_TEMP/actionlint/actionlint" -config-file .github/actionlint.yaml .github/workflows/dolibarr.yml
+      - name: Preparar PHP de Dolibarr y Ubuntu 20.04
         run: |
-          docker build -t starbucks-node-ci -f infra/ubuntu/Dockerfile.node-ci infra/ubuntu
-          docker build -t starbucks-php-ci -f infra/ubuntu/Dockerfile.php-ci infra/ubuntu
-      - name: Validar PHP 8.3.36 y pagos sin cobrar
+          docker build -t dolibarr-php-ci -f infra/ubuntu/Dockerfile.php-ci infra/ubuntu
+          docker build -t dolibarr-python-ci -f infra/ubuntu/Dockerfile.python-ci infra/ubuntu
+      - name: Comprobar PHP 8.3.36 y Apache 2.4.69
         run: |
-          docker run --rm --mount "type=bind,src=$PWD,dst=/workspace,readonly" starbucks-php-ci bash scripts/cicd/check_php.sh
-      - name: Comprobar la versión de MariaDB de la VM
+          docker run --rm --mount "type=bind,src=$PWD,dst=/workspace,readonly" dolibarr-php-ci bash scripts/cicd/check_php.sh
+      - name: Comprobar MariaDB 10.11.19
         run: |
           docker run --rm --entrypoint mariadb mariadb@sha256:d769e37960821dfdcf096954f6e7ac89f747e116c1bba98e48edd265dfc7deae --version | grep 'Distrib 10.11.19-MariaDB'
-      - name: Verificar y compilar con Ubuntu 20.04 y Node 24.22.2
+      - name: Probar y empaquetar solo los reportes
         env:
           RELEASE_SHA: ${{ github.sha }}
         run: |
-          docker run --rm --mount "type=bind,src=$PWD,dst=/workspace" -e RELEASE_SHA starbucks-node-ci bash scripts/cicd/check_node.sh
-      - name: Conservar versión de main
+          docker run --rm --mount "type=bind,src=$PWD,dst=/workspace" -e RELEASE_SHA dolibarr-python-ci bash scripts/cicd/check_package.sh
+      - name: Conservar paquete de main
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: ubuntu-${{ github.sha }}
-          path: artifacts/ubuntu-release.tar.gz
+          name: dolibarr-${{ github.sha }}
+          path: artifacts/dolibarr-reportes.tar.gz
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
 
   desplegar:
-    name: Actualizar Ubuntu
+    name: Actualizar reportes Dolibarr
     needs: verificar
-    # El propietario registra el runner y habilita esta variable después de revisar el PR.
     if: >-
       github.repository == 'Diego3024/Proyecto-Starbucks' &&
       github.ref == 'refs/heads/main' &&
       github.event_name != 'pull_request' &&
-      vars.UBUNTU_DEPLOY_ENABLED == 'true'
-    runs-on: [self-hosted, Linux, X64, starbucks-ubuntu]
+      vars.DOLIBARR_DEPLOY_ENABLED == 'true'
+    runs-on: [self-hosted, Linux, X64, dolibarr-ubuntu]
     timeout-minutes: 15
     concurrency:
-      group: starbucks-ubuntu-deploy
+      group: dolibarr-reportes-deploy
       cancel-in-progress: false
     steps:
-      # No checkout ni npm en la VM: solo se recibe el paquete ya verificado.
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          name: ubuntu-${{ github.sha }}
-          path: ${{ runner.temp }}/starbucks-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Respaldar, actualizar y comprobar catálogo
+          name: dolibarr-${{ github.sha }}
+          path: ${{ runner.temp }}/dolibarr-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Respaldar y actualizar el módulo de reportes
         env:
           RELEASE_SHA: ${{ github.sha }}
-          RELEASE_FILE: ${{ runner.temp }}/starbucks-${{ github.run_id }}-${{ github.run_attempt }}/ubuntu-release.tar.gz
+          RELEASE_FILE: ${{ runner.temp }}/dolibarr-${{ github.run_id }}-${{ github.run_attempt }}/dolibarr-reportes.tar.gz
           GH_TOKEN: ${{ github.token }}
           GH_API_URL: ${{ github.api_url }}
           GH_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          # Una ejecución vieja no debe reemplazar una versión más reciente de main.
           current=$(python3 - <<'PY'
           import json, os, urllib.request
           u = os.environ['GH_API_URL'] + '/repos/' + os.environ['GH_REPOSITORY'] + '/git/ref/heads/main'
@@ -97,4 +108,4 @@ jobs:
             echo 'Versión superada por otro cambio de main; no se despliega.'
             exit 0
           fi
-          sudo -n /usr/local/sbin/starbucks-deploy "$RELEASE_FILE" "$RELEASE_SHA"
+          sudo -n /usr/local/sbin/dolibarr-deploy "$RELEASE_FILE" "$RELEASE_SHA"
