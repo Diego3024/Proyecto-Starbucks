@@ -1,7 +1,7 @@
 <?php
 /** Read-only technical reports over native ERP sources, independent of a payment gateway. */
 function sb_ti_time($value){return $value?str_replace(' ','T',$value).'-05:00':null;}
-function sb_ti_academic($key){return preg_match('/^SB(?:JAN|FEB|MAR|APR|PEDEMO|DEMO)/D',$key??'')===1;}
+function sb_ti_academic($key){return preg_match('/^SB(?:JAN|FEB|MAR|APR|MAY|PEDEMO|DEMO)/D',$key??'')===1;}
 function sb_ti_environment($academic){return array('environment'=>$academic?'academic':'unknown','environmentName'=>$academic?'Académico':'Sin clasificar');}
 function sb_ti_invoice_state($r)
 {
@@ -20,7 +20,7 @@ function sb_portal_ti_native($db,$entity)
     $rows=sb_portal_rows($db,"SELECT cp.rowid,cp.ref,cp.datep,cp.amount,pm.libelle method_name,COALESCE(a.assigned,0) assigned,COALESCE(a.invoices,0) invoice_count,a.invoice_refs,COALESCE(a.academic,0) academic
         FROM {$p}paiement cp LEFT JOIN {$p}c_paiement pm ON pm.id=cp.fk_paiement
         LEFT JOIN (SELECT pf.fk_paiement,SUM(pf.amount) assigned,COUNT(DISTINCT f.rowid) invoices,GROUP_CONCAT(DISTINCT f.ref ORDER BY f.ref SEPARATOR ', ') invoice_refs,
-          MAX(CASE WHEN f.import_key LIKE 'SBJAN%' OR f.import_key LIKE 'SBFEB%' OR f.import_key LIKE 'SBMAR%' OR f.import_key LIKE 'SBAPR%' OR f.import_key LIKE 'SBPEDEMO%' OR f.import_key LIKE 'SBDEMO%' THEN 1 ELSE 0 END) academic FROM {$p}paiement_facture pf JOIN {$p}facture f ON f.rowid=pf.fk_facture AND f.entity=$entity GROUP BY pf.fk_paiement) a ON a.fk_paiement=cp.rowid
+          MAX(CASE WHEN f.import_key LIKE 'SBJAN%' OR f.import_key LIKE 'SBFEB%' OR f.import_key LIKE 'SBMAR%' OR f.import_key LIKE 'SBAPR%' OR f.import_key LIKE 'SBMAY%' OR f.import_key LIKE 'SBPEDEMO%' OR f.import_key LIKE 'SBDEMO%' THEN 1 ELSE 0 END) academic FROM {$p}paiement_facture pf JOIN {$p}facture f ON f.rowid=pf.fk_facture AND f.entity=$entity GROUP BY pf.fk_paiement) a ON a.fk_paiement=cp.rowid
         WHERE cp.entity=$entity ORDER BY cp.datep,cp.rowid");
     foreach($rows as$r){$date=substr($r['datep'],0,10);$amount=sb_portal_cents($r['amount']);$assigned=sb_portal_cents($r['assigned']);
         $out['payments'][]=array_merge(sb_ti_environment((bool)$r['academic']),array('id'=>'DOL-P-'.$r['rowid'],'nativePaymentId'=>(int)$r['rowid'],'date'=>$date,'period'=>substr($date,0,7),'createdAt'=>sb_ti_time($r['datep']),'paidAt'=>sb_ti_time($r['datep']),
