@@ -11,7 +11,7 @@
   select.addEventListener('change', () => { location.href = location.pathname + '?' + new URLSearchParams({ area: select.value, reporte: first[select.value] }); });
   label.append(select); group.append(label); side.querySelector('.brand').after(group);
   const back = document.createElement('a'); back.href = B.erpHome; back.className = 'portal-back'; back.textContent = '← Volver a Dolibarr';
-  document.querySelector('.topbar').prepend(back);
+  side.querySelector('.sidebar-profile').after(back);
   const topDate = document.querySelector('.topbar-date');
   if (topDate) topDate.textContent = (B.area === 'direccion' ? 'Última factura · ' + B.meta.cutoff : 'Consulta · ' + B.meta.today);
   const profile = document.querySelector('.top-profile strong'); if (profile) profile.textContent = B.login;
