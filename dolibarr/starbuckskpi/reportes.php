@@ -27,7 +27,7 @@ try {
 }
 if(GETPOST('datos','int')) { header('Content-Type: application/json; charset=utf-8'); print json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit; }
 $root=rtrim(dirname($_SERVER['SCRIPT_NAME']),'/');
-$version='2.4.0';
+$version='2.4.1';
 $asset=function($file)use($root){return $root.'/'.$file.'?v='.substr(hash_file('sha256',__DIR__.'/'.$file),0,12);};
 $data['area']=$area;$data['page']=$page;$data['login']=$user->login;$data['erpHome']=DOL_URL_ROOT.'/index.php';$data['assets']=$root.'/portal/'.$area.'/';
 $data['moduleRoot']=$root;$data['logo']=$asset('img/starbucks-logo.png');

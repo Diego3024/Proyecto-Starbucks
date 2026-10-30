@@ -14,6 +14,27 @@ function sb_portal_rows($db, $sql)
     if (count($rows) > 50000) throw new RuntimeException('El volumen supera el límite de esta vista. Se requiere paginación en servidor; no se muestran totales truncados.');
     return $rows;
 }
+/** Read the ledger in ID pages up to the initial upper ID, retaining entity filters. */
+function sb_portal_movement_rows($db, $sql, $upperId, $pageSize=2000)
+{
+    $after=0;$upperId=(int)$upperId;$pageSize=(int)$pageSize;
+    if($pageSize<1||$pageSize>5000)throw new InvalidArgumentException('Tamaño de página no válido');
+    while($after<$upperId){
+        $res=$db->query($sql.' AND m.rowid>'.$after.' AND m.rowid<='.$upperId.' ORDER BY m.rowid LIMIT '.$pageSize);
+        if(!$res)throw new RuntimeException('No se pudo leer el kárdex: '.$db->lasterror());
+        $count=0;
+        try{
+            while($row=$db->fetch_array($res)){
+                $id=(int)$row['rowid'];
+                if($id<=$after||$id>$upperId)throw new RuntimeException('Orden de movimientos no válido');
+                $after=$id;$count++;$clean=array();
+                foreach($row as$key=>$value)if(!is_int($key))$clean[$key]=$value;
+                yield $clean;
+            }
+        }finally{$db->free($res);}
+        if($count<$pageSize)break;
+    }
+}
 function sb_portal_table($db, $name)
 {
     static $tables = array();
@@ -152,14 +173,15 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
             'warehouseName'=>$warehouseNames[(string)$r['warehouse']],'product'=>$product['id'],'productName'=>$product['name'],'unit'=>$product['unit'],
             'quantity'=>(float)$r['quantity'],'minimum'=>(float)$r['minimum'],'target'=>(float)$r['target'],'costCents'=>$product['costCents']);
     }
-    $movements = sb_portal_rows($db, "SELECT m.rowid,m.datem,m.fk_product,m.fk_entrepot,m.value,m.price,m.type_mouvement,m.label,m.inventorycode,m.fk_origin,m.origintype,
+    $upperMovement=(int)sb_portal_rows($db,"SELECT COALESCE(MAX(m.rowid),0) rowid FROM {$p}stock_mouvement m JOIN {$p}product p ON p.rowid=m.fk_product JOIN {$p}entrepot e ON e.rowid=m.fk_entrepot WHERE p.entity=$entity AND e.entity=$entity")[0]['rowid'];
+    $movements = sb_portal_movement_rows($db, "SELECT m.rowid,m.datem,m.fk_product,m.fk_entrepot,m.value,m.price,m.type_mouvement,m.label,m.inventorycode,m.fk_origin,m.origintype,
         CASE WHEN m.origintype IN ('shipping','expedition') THEN sh.ref WHEN m.origintype='reception' THEN re.ref WHEN m.origintype='inventory' THEN inv.ref WHEN m.origintype='facture' THEN f.ref ELSE NULL END document_ref
         FROM {$p}stock_mouvement m JOIN {$p}product p ON p.rowid=m.fk_product JOIN {$p}entrepot e ON e.rowid=m.fk_entrepot
         LEFT JOIN {$p}expedition sh ON sh.rowid=m.fk_origin AND sh.entity=$entity AND m.origintype IN ('shipping','expedition')
         LEFT JOIN {$p}reception re ON re.rowid=m.fk_origin AND re.entity=$entity AND m.origintype='reception'
         LEFT JOIN {$p}inventory inv ON inv.rowid=m.fk_origin AND inv.entity=$entity AND m.origintype='inventory'
         LEFT JOIN {$p}facture f ON f.rowid=m.fk_origin AND f.entity=$entity AND m.origintype='facture'
-        WHERE p.entity=$entity AND e.entity=$entity ORDER BY m.datem,m.rowid");
+        WHERE p.entity=$entity AND e.entity=$entity",$upperMovement);
     foreach ($movements as $r) {
         $product = $products[(string)$r['fk_product']] ?? null; if (!$product) continue;
         $date=substr($r['datem'],0,10); $dates[$date]=true; $value=(float)$r['value'];
@@ -173,6 +195,7 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
             'operationCode'=>in_array($r['origintype'],array('shipping','expedition','facture'),true)&&$value<0?'01':($r['origintype']==='reception'&&$value>0?'02':'99'),
             'operationName'=>in_array($r['origintype'],array('shipping','expedition','facture'),true)&&$value<0?'Venta':($r['origintype']==='reception'&&$value>0?'Compra':'Otros / ajuste'));
     }
+    usort($data['ledger'],fn($a,$b)=>strcmp($a['date'].'T'.$a['time'],$b['date'].'T'.$b['time'])?:strcmp($a['id'],$b['id']));
     $batches = sb_portal_rows($db, "SELECT b.rowid,b.batch,b.qty,b.eatby,b.sellby,ps.fk_product,ps.fk_entrepot FROM {$p}product_batch b
         JOIN {$p}product_stock ps ON ps.rowid=b.fk_product_stock JOIN {$p}product p ON p.rowid=ps.fk_product JOIN {$p}entrepot e ON e.rowid=ps.fk_entrepot
         WHERE p.entity=$entity AND e.entity=$entity AND b.qty>0 ORDER BY b.eatby,b.rowid");

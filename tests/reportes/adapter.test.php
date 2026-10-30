@@ -21,6 +21,32 @@ class PortalFixtureDb {
     public function escape($v){return addslashes($v);}
     public function lasterror(){return 'fixture';}
 }
+class MovementPagesFixtureDb extends PortalFixtureDb {
+    public $freed=0;public $failAfter=null;
+    public function query($sql){
+        $this->queries[]=$sql;
+        expectPortal(strpos($sql,'WHERE p.entity=3 AND e.entity=3')!==false,'Ledger pages retain both entity filters');
+        if(!preg_match('/AND m.rowid>(\d+) AND m.rowid<=(\d+) ORDER BY m.rowid LIMIT (\d+)$/D',$sql,$m))throw new RuntimeException('Unbounded ledger page');
+        $after=(int)$m[1];$upper=(int)$m[2];$limit=(int)$m[3];
+        if($this->failAfter!==null&&$after>=$this->failAfter)return false;
+        // IDs have gaps; a later row exists beyond the initial upper ID.
+        $rows=array();$id=$after%2?$after+2:$after+1;
+        for(;$id<=min(100007,$upper)&&count($rows)<$limit;$id+=2)$rows[]=array(0=>$id,'rowid'=>$id,'value'=>1);
+        return new PortalFixtureRows($rows);
+    }
+    public function free($res){$this->freed++;}
+}
+$pages=new MovementPagesFixtureDb();$query='SELECT m.rowid,m.value FROM llx_stock_mouvement m WHERE p.entity=3 AND e.entity=3';
+$all=iterator_to_array(sb_portal_movement_rows($pages,$query,100005),false);
+expectPortal(count($all)===50003&&count(array_unique(array_column($all,'rowid')))===50003,'Ledger crosses 50000 rows without omissions or duplicates');
+expectPortal($all[50002]['rowid']===100005&&!array_key_exists(0,$all[0]),'Initial upper ID bounds concurrent additions and rows retain only named columns');
+expectPortal(count($pages->queries)===26&&$pages->freed===26,'SQL results are released for every bounded ledger page');
+$empty=new MovementPagesFixtureDb();
+expectPortal(iterator_to_array(sb_portal_movement_rows($empty,$query,0))===array()&&count($empty->queries)===0,'Empty ledger performs no page reads');
+$failed=new MovementPagesFixtureDb();$failed->failAfter=3;$thrown=false;
+try{iterator_to_array(sb_portal_movement_rows($failed,$query,10,2));}catch(RuntimeException $e){$thrown=true;}
+expectPortal($thrown&&$failed->freed===1,'A later page failure propagates rather than returning a truncated ledger');
+unset($all);
 $base=array('rowid'=>1,'amount_cents'=>1180,'status'=>'paid','provider_id'=>'provider-1','provider_status'=>'approved','charge_id'=>'charge-1',
     'fk_facture'=>1,'fk_paiement'=>1,'datec'=>'2026-06-30 12:00:00','date_paid'=>'2026-06-30 12:01:00','environment'=>'production',
     'buyer_email'=>'ana@example.invalid','mail_status'=>'sent','mail_attempts'=>1,'mail_next_try'=>null,'mail_sent_at'=>'2026-07-01 12:00:00',
@@ -68,7 +94,7 @@ expectPortal($collections[0]['differenceCents']===null&&$collections[0]['status'
 expectPortal($collections[1]['warehouse']==='0','Unattributed payment remains unattributed');
 echo "PASS collections adapter fixtures\n";
 require_once __DIR__.'/../../dolibarr/starbuckskpi/lib/portal-tecnica.php';
-expectPortal(sb_ti_academic('SBJAN2026V1')&&sb_ti_academic('SBJUL2026V1')&&!sb_ti_academic('SBPAYPROD'),'Only known academic cohort markers imply academic data');
+expectPortal(sb_ti_academic('SBJAN2026V1')&&sb_ti_academic('SBJUL2026V1')&&sb_ti_academic('SBAUG2026V1')&&!sb_ti_academic('SBPAYPROD'),'Only known academic cohort markers imply academic data');
 $invoice=array('total_ttc'=>'118.00','total_ht'=>'100.00','total_tva'=>'18.00','assigned'=>'0','line_gross'=>'118.00','line_net'=>'100.00','line_tax'=>'18.00','line_count'=>2,'paye'=>0);
 expectPortal(sb_ti_invoice_state($invoice)==='pending_balance','Unpaid invoice is a commercial balance rather than a technical error');
 expectPortal(sb_ti_invoice_state(array_merge($invoice,array('assigned'=>'59')))==='pending_balance','Partial payment remains a legitimate pending balance');
