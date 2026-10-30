@@ -2,7 +2,9 @@
 
 ## Equipo en Windows o máquina virtual Linux
 
-Para instalar una copia local de pruebas y colaborar en reportes, comenzar por [la guía Windows con VM Ubuntu](docs/equipo/GUIA_WINDOWS_VM.md), descargar [la guía en Word](docs/equipo/Guia_equipo_Windows_VM_Linux.docx) y revisar [el acuerdo de rediseño pendiente](docs/equipo/REDISENO_REPORTES.md). No hace falta habilitar pagos, correo, túneles ni Gemini para trabajar en reportes. El repositorio incluye los módulos y SQL académicos, no el núcleo Dolibarr ni la base privada.
+Empezar por [agente.md: contexto actualizado e instalación para el equipo](agente.md). Distingue el dashboard de 23 reportes ya instalado en la laptop principal de la base de 20 reportes disponible en GitHub, e incluye Windows nativo y Ubuntu en una VM. Esta entrega publica documentación; los cambios locales del dashboard siguen pendientes de publicación.
+
+Para instalar una copia local de pruebas y colaborar en reportes, comenzar por [la guía Windows con VM Ubuntu](docs/equipo/GUIA_WINDOWS_VM.md), descargar [la guía en Word](docs/equipo/Guia_equipo_Windows_VM_Linux.docx) y revisar [el acuerdo histórico de rediseño](docs/equipo/REDISENO_REPORTES.md). No hace falta habilitar pagos, correo, túneles ni Gemini para trabajar en reportes. El repositorio incluye los módulos y SQL académicos, no el núcleo Dolibarr ni la base privada.
 
 
 Proyecto académico. La página utiliza la versión `01b24df` de [starbucks-green-glow](https://github.com/Gabriel872336/starbucks-green-glow), incorporada al historial de [Proyecto-Starbucks](https://github.com/Diego3024/Proyecto-Starbucks). El prototipo estático anterior queda en `legacy/` y en el historial Git.
