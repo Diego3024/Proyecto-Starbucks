@@ -23,15 +23,17 @@ class PortalFixtureDb {
 }
 class MovementPagesFixtureDb extends PortalFixtureDb {
     public $freed=0;public $failAfter=null;
+    public $cursor='m.rowid';public $idField='rowid';public $entityFilter='WHERE p.entity=3 AND e.entity=3';
     public function query($sql){
         $this->queries[]=$sql;
-        expectPortal(strpos($sql,'WHERE p.entity=3 AND e.entity=3')!==false,'Ledger pages retain both entity filters');
-        if(!preg_match('/AND m.rowid>(\d+) AND m.rowid<=(\d+) ORDER BY m.rowid LIMIT (\d+)$/D',$sql,$m))throw new RuntimeException('Unbounded ledger page');
+        expectPortal(strpos($sql,$this->entityFilter)!==false,'Source pages retain entity and eligibility filters');
+        $cursor=preg_quote($this->cursor,'/');
+        if(!preg_match('/AND '.$cursor.'>(\d+) AND '.$cursor.'<=(\d+) ORDER BY '.$cursor.' LIMIT (\d+)$/D',$sql,$m))throw new RuntimeException('Unbounded source page');
         $after=(int)$m[1];$upper=(int)$m[2];$limit=(int)$m[3];
         if($this->failAfter!==null&&$after>=$this->failAfter)return false;
         // IDs have gaps; a later row exists beyond the initial upper ID.
         $rows=array();$id=$after%2?$after+2:$after+1;
-        for(;$id<=min(100007,$upper)&&count($rows)<$limit;$id+=2)$rows[]=array(0=>$id,'rowid'=>$id,'value'=>1);
+        for(;$id<=min(100007,$upper)&&count($rows)<$limit;$id+=2)$rows[]=array(0=>$id,$this->idField=>$id,'value'=>1);
         return new PortalFixtureRows($rows);
     }
     public function free($res){$this->freed++;}
@@ -46,6 +48,15 @@ expectPortal(iterator_to_array(sb_portal_movement_rows($empty,$query,0))===array
 $failed=new MovementPagesFixtureDb();$failed->failAfter=3;$thrown=false;
 try{iterator_to_array(sb_portal_movement_rows($failed,$query,10,2));}catch(RuntimeException $e){$thrown=true;}
 expectPortal($thrown&&$failed->freed===1,'A later page failure propagates rather than returning a truncated ledger');
+unset($all);
+$linePages=new MovementPagesFixtureDb();$linePages->cursor='d.rowid';$linePages->idField='line_id';
+$linePages->entityFilter='WHERE f.entity=3 AND f.fk_statut IN (1,2) AND f.type=0';
+$lineQuery='SELECT d.rowid line_id FROM llx_facturedet d JOIN llx_facture f ON f.rowid=d.fk_facture '.$linePages->entityFilter;
+$all=iterator_to_array(sb_portal_keyset_rows($linePages,$lineQuery,'d.rowid',100005),false);
+expectPortal(count($all)===50003&&count(array_unique(array_column($all,'line_id')))===50003&&$all[50002]['line_id']===100005,'Invoice line cursor crosses 50000 rows with gaps, an upper bound and no duplicates');
+$invalid=false;
+try{iterator_to_array(sb_portal_keyset_rows($linePages,$lineQuery,'d.rowid DESC',100005));}catch(InvalidArgumentException $e){$invalid=true;}
+expectPortal($invalid,'Only explicitly allowed source cursors can enter a paged query');
 unset($all);
 $base=array('rowid'=>1,'amount_cents'=>1180,'status'=>'paid','provider_id'=>'provider-1','provider_status'=>'approved','charge_id'=>'charge-1',
     'fk_facture'=>1,'fk_paiement'=>1,'datec'=>'2026-06-30 12:00:00','date_paid'=>'2026-06-30 12:01:00','environment'=>'production',
@@ -94,7 +105,7 @@ expectPortal($collections[0]['differenceCents']===null&&$collections[0]['status'
 expectPortal($collections[1]['warehouse']==='0','Unattributed payment remains unattributed');
 echo "PASS collections adapter fixtures\n";
 require_once __DIR__.'/../../dolibarr/starbuckskpi/lib/portal-tecnica.php';
-expectPortal(sb_ti_academic('SBJAN2026V1')&&sb_ti_academic('SBJUL2026V1')&&sb_ti_academic('SBAUG2026V1')&&!sb_ti_academic('SBPAYPROD'),'Only known academic cohort markers imply academic data');
+expectPortal(sb_ti_academic('SBJAN2026V1')&&sb_ti_academic('SBJUL2026V1')&&sb_ti_academic('SBAUG2026V1')&&sb_ti_academic('SBSEP2026V1')&&!sb_ti_academic('SBPAYPROD'),'Only known academic cohort markers imply academic data');
 $invoice=array('total_ttc'=>'118.00','total_ht'=>'100.00','total_tva'=>'18.00','assigned'=>'0','line_gross'=>'118.00','line_net'=>'100.00','line_tax'=>'18.00','line_count'=>2,'paye'=>0);
 expectPortal(sb_ti_invoice_state($invoice)==='pending_balance','Unpaid invoice is a commercial balance rather than a technical error');
 expectPortal(sb_ti_invoice_state(array_merge($invoice,array('assigned'=>'59')))==='pending_balance','Partial payment remains a legitimate pending balance');

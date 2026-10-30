@@ -14,19 +14,22 @@ function sb_portal_rows($db, $sql)
     if (count($rows) > 50000) throw new RuntimeException('El volumen supera el límite de esta vista. Se requiere paginación en servidor; no se muestran totales truncados.');
     return $rows;
 }
-/** Read the ledger in ID pages up to the initial upper ID, retaining entity filters. */
-function sb_portal_movement_rows($db, $sql, $upperId, $pageSize=2000)
+/** Read source rows by an allowlisted ID cursor up to the initial upper ID. */
+function sb_portal_keyset_rows($db, $sql, $cursor, $upperId, $pageSize=2000)
 {
+    $fields=array('m.rowid'=>'rowid','d.rowid'=>'line_id');
+    if(!isset($fields[$cursor]))throw new InvalidArgumentException('Cursor de consulta no válido');
+    $idField=$fields[$cursor];
     $after=0;$upperId=(int)$upperId;$pageSize=(int)$pageSize;
     if($pageSize<1||$pageSize>5000)throw new InvalidArgumentException('Tamaño de página no válido');
     while($after<$upperId){
-        $res=$db->query($sql.' AND m.rowid>'.$after.' AND m.rowid<='.$upperId.' ORDER BY m.rowid LIMIT '.$pageSize);
-        if(!$res)throw new RuntimeException('No se pudo leer el kárdex: '.$db->lasterror());
+        $res=$db->query($sql.' AND '.$cursor.'>'.$after.' AND '.$cursor.'<='.$upperId.' ORDER BY '.$cursor.' LIMIT '.$pageSize);
+        if(!$res)throw new RuntimeException('No se pudo leer una página del reporte: '.$db->lasterror());
         $count=0;
         try{
             while($row=$db->fetch_array($res)){
-                $id=(int)$row['rowid'];
-                if($id<=$after||$id>$upperId)throw new RuntimeException('Orden de movimientos no válido');
+                $id=(int)$row[$idField];
+                if($id<=$after||$id>$upperId)throw new RuntimeException('Orden de registros no válido');
                 $after=$id;$count++;$clean=array();
                 foreach($row as$key=>$value)if(!is_int($key))$clean[$key]=$value;
                 yield $clean;
@@ -34,6 +37,10 @@ function sb_portal_movement_rows($db, $sql, $upperId, $pageSize=2000)
         }finally{$db->free($res);}
         if($count<$pageSize)break;
     }
+}
+function sb_portal_movement_rows($db, $sql, $upperId, $pageSize=2000)
+{
+    return sb_portal_keyset_rows($db,$sql,'m.rowid',$upperId,$pageSize);
 }
 function sb_portal_table($db, $name)
 {
@@ -100,10 +107,11 @@ function sb_portal_sales($db, $entity, $products)
     $join = $cohort ? ' LEFT JOIN sbpe_venta v ON v.fk_facture=f.rowid LEFT JOIN sbpe_sede s ON s.id=v.sede_id AND s.entity=f.entity' : '';
     $warehouse = $cohort ? 'COALESCE(d.fk_warehouse,s.fk_entrepot,0)' : 'COALESCE(d.fk_warehouse,0)';
     $time = $cohort ? "DATE_FORMAT(v.registrada_en,'%H:%i')" : 'NULL';
-    $rows = sb_portal_rows($db, "SELECT f.rowid invoice_id,f.ref,f.datef,f.paye,f.fk_soc,so.nom customer_name,d.rowid line_id,d.fk_product,d.label,d.description,d.qty,d.total_ht,d.total_tva,d.total_ttc,d.buy_price_ht,
+    $upperLine=(int)sb_portal_rows($db,"SELECT COALESCE(MAX(d.rowid),0) line_id FROM {$p}facture f JOIN {$p}facturedet d ON d.fk_facture=f.rowid WHERE f.entity=$entity AND f.fk_statut IN (1,2) AND f.type=0")[0]['line_id'];
+    $rows = sb_portal_keyset_rows($db, "SELECT f.rowid invoice_id,f.ref,f.datef,f.paye,f.fk_soc,so.nom customer_name,d.rowid line_id,d.fk_product,d.label,d.description,d.qty,d.total_ht,d.total_tva,d.total_ttc,d.buy_price_ht,
         $warehouse warehouse,$time business_time FROM {$p}facture f JOIN {$p}facturedet d ON d.fk_facture=f.rowid
         LEFT JOIN {$p}societe so ON so.rowid=f.fk_soc AND so.entity=f.entity $join
-        WHERE f.entity=$entity AND f.fk_statut IN (1,2) AND f.type=0 ORDER BY f.datef,d.rowid");
+        WHERE f.entity=$entity AND f.fk_statut IN (1,2) AND f.type=0",'d.rowid',$upperLine);
     $sales = array(); $customers = array();
     foreach ($rows as $r) {
         $product = $products[(string)$r['fk_product']] ?? null;
@@ -117,6 +125,7 @@ function sb_portal_sales($db, $entity, $products)
             'tax'=>sb_portal_cents($r['total_tva']),'gross'=>sb_portal_cents($r['total_ttc']),'warehouse'=>(string)$r['warehouse'],
             'paid'=>(bool)$r['paye']);
     }
+    usort($sales,fn($a,$b)=>strcmp($a['date'],$b['date'])?:($a['lineId']<=>$b['lineId']));
     return array('sales'=>$sales,'customers'=>$customers);
 }
 function sb_portal_cobros($db,$entity,$warehouseNames)

@@ -1,6 +1,6 @@
 # Portal de reportes para Dolibarr
 
-Versión **2.4.1 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
+Versión **2.4.2 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
 
 ### Área técnica conectada con los módulos nativos
 
@@ -57,9 +57,9 @@ Para instalarlas, repetir con `--apply /ruta/de/respaldo-fuera-de-web`, usando u
 - Inventario: último día de conteos finalizados (`status=2`) hasta el corte. Lotes: saldo positivo actual y fecha `eatby`; conserva `sellby` por separado. No cambia existencias ni regulariza diferencias.
 - Área técnica: Tickets, pagos, facturas y controles nativos, además de `demomercadopago` cuando tiene actividad. Las facturas nativas se contrastan con sus líneas y cobros; sus saldos pendientes se distinguen de fallos. La pasarela conserva la evaluación de su flujo directo pagado/sincronizado. Correos enmascarados y errores externos resumidos. No cubre anticipos sin asignar ni notas de crédito.
 
-**Disponibilidad de fuentes:** la VM de equipo tiene cobros e inventarios de la carga académica de enero. Sus cobros nativos se muestran aunque no exista un cierre de caja; los importes de apertura, declarado y diferencia quedan sin medición. Las facturas pendientes no se consideran cobros. No hay operaciones de Mercado Pago ni Culqi instalado. Una fuente vacía se informa como tal, sin interpretarla como conciliación correcta. El portal no cobra, reintenta, envía correo ni llama a pasarelas.
+**Disponibilidad de fuentes:** la VM de equipo tiene cobros e inventarios de la carga académica de enero a septiembre. Sus cobros nativos se muestran aunque no exista un cierre de caja; los importes de apertura, declarado y diferencia quedan sin medición. Las facturas pendientes no se consideran cobros. No hay operaciones de Mercado Pago ni Culqi instalado. Una fuente vacía se informa como tal, sin interpretarla como conciliación correcta. El portal no cobra, reintenta, envía correo ni llama a pasarelas.
 
-El kárdex lee movimientos por páginas de 2.000 filas con cursor por ID y un ID máximo tomado al iniciar la lectura, conservando los filtros de entidad. Los ordena por fecha e ID antes de devolverlos, incluso cuando se cargan meses retroactivos. Evita retener otra copia completa de las filas SQL y admite el historial acumulado por encima de 50.000 movimientos. El resultado completo todavía se transmite al navegador; para historiales mucho mayores se necesitará paginar también la interfaz. Las demás fuentes mantienen el límite de 50.000 filas y rechazan excederlo en lugar de mostrar totales truncados. Verificado en Dolibarr 24.0.1, PHP 8.3 y MariaDB 10.11 de Ubuntu. No se modifica el núcleo del ERP, la tienda ni Vercel.
+Ventas y kárdex leen líneas de factura y movimientos por páginas de 2.000 filas con cursor por ID y un ID máximo tomado al iniciar la lectura, conservando los filtros de entidad. Los ordena por fecha e ID antes de devolverlos, incluso cuando se cargan meses retroactivos. Evita retener otra copia completa de las filas SQL y admite el historial acumulado por encima de 50.000 filas por fuente. El resultado completo todavía se transmite al navegador; para historiales mucho mayores se necesitará paginar también la interfaz. Los cursores admitidos son sólo los IDs internos de línea de factura y movimiento; cualquier otro cursor se rechaza. Las demás fuentes mantienen el límite de 50.000 filas y rechazan excederlo en lugar de mostrar totales truncados. Verificado en Dolibarr 24.0.1, PHP 8.3 y MariaDB 10.11 de Ubuntu. No se modifica el núcleo del ERP, la tienda ni Vercel.
 
 ## Actualizar después de aprobar el PR
 
