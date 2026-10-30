@@ -42,7 +42,7 @@
           "Sin stock",
           h.number(s.zero),
           "circle-alert",
-          "existencia igual a cero",
+          "existencia igual o menor a cero",
         ],
         [
           "Valor referencial",
@@ -55,7 +55,7 @@
     chart: function (c) {
       return k.chart(
         "Estado de las existencias",
-        "Número de productos · no suma unidades distintas",
+        "Registros por producto y almacén · no suma unidades distintas",
         "stock-chart",
         c.rows.length,
         SB.ui.legend(entries(c), c.summary.total),
@@ -74,7 +74,7 @@
           .slice(0, 4)
           .map(function (r) {
             return {
-              title: r.productName,
+              title: r.productName + " · " + r.warehouseName,
               text:
                 "Disponible: " +
                 r.quantity +

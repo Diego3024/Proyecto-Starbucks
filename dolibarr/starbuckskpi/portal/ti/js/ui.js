@@ -29,11 +29,11 @@
         .map(function (o) {
           return (
             '<option value="' +
-            o.id +
+            h.escape(o.id) +
             '"' +
             (value === o.id ? " selected" : "") +
             ">" +
-            o.name +
+            h.escape(o.name) +
             "</option>"
           );
         })

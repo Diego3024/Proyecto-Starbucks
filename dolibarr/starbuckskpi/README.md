@@ -37,10 +37,11 @@ La vista `starbuckskpi_preview` de la VM es independiente y sirve para revisar e
 ## Comprobar
 
 ```bash
-node --test tests/reportes/portal.test.cjs
+node --test tests/reportes/*.test.cjs
+php tests/reportes/adapter.test.php
 php tests/reportes/verificar-datos.php /var/www/dolibarr/htdocs
 ```
 
-La segunda comprobación se ejecuta en el entorno del ERP y solo permite SELECT: compara totales de facturas y concilia stock/kárdex por producto y almacén. No carga fixtures en el ERP. El workflow `reportes-portal.yml` comprueba sintaxis PHP 8.3, JavaScript y cálculos sin credenciales de la VM.
+La última comprobación se ejecuta en el entorno del ERP y solo permite SELECT: compara totales de facturas y concilia stock/kárdex por producto y almacén. Las demás pruebas usan datos aislados; no cargan fixtures en el ERP. El workflow `reportes-portal.yml` comprueba sintaxis PHP 8.3, JavaScript, cálculos, plantillas vacías, escape de etiquetas, adaptación técnica, instaladores y contenido del paquete sin credenciales de la VM.
 
 Los antiguos `lib/reportes-datos.php`, `lib/peru.php` y recursos de cálculo quedan como compatibilidad para herramientas existentes; `reportes.php` ya no los usa ni muestra el catálogo anterior. No se ejecutan los SQL históricos de carga al actualizar.

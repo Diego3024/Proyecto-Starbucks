@@ -185,10 +185,10 @@ function sb_portal_tecnica($db,$entity)
     $byProvider=array();
     foreach($rows as $r){
         $date=substr($r['datec'],0,10);$env=in_array($r['environment'],array('test','production'),true) ? $r['environment'] : 'unknown';
-        $status=$r['status']==='paid' ? 'paid' : (in_array($r['status'],array('pending','sync_failed'),true) ? 'pending' : 'failed');
+        $status=$r['status']==='paid' ? 'paid' : ($r['status']==='pending' ? 'pending' : 'failed');
         $row=array('id'=>'MP-'.$r['rowid'],'date'=>$date,'period'=>substr($date,0,7),'createdAt'=>str_replace(' ','T',$r['datec']).'-05:00',
             'paidAt'=>$r['date_paid'] ? str_replace(' ','T',$r['date_paid']).'-05:00' : null,'environment'=>$env,'environmentName'=>$env==='production' ? 'Producción' : ($env==='test' ? 'Pruebas' : 'Sin clasificar'),
-            'gateway'=>'mercadopago','gatewayName'=>'Mercado Pago','status'=>$status,'statusLabel'=>array('paid'=>'Pagada','pending'=>'Pendiente','failed'=>'Sin pago aprobado')[$status],
+            'gateway'=>'mercadopago','gatewayName'=>'Mercado Pago','status'=>$status,'statusLabel'=>$r['status']==='sync_failed' ? 'Error de sincronización' : array('paid'=>'Pagada','pending'=>'Pendiente','failed'=>'Sin pago aprobado')[$status],
             'amountCents'=>(int)$r['amount_cents'],'providerId'=>$r['provider_id'],'providerStatus'=>$r['provider_status'],'orderId'=>$r['order_ref'],
             'chargeId'=>$r['charge_id'],'invoiceId'=>$r['invoice_ref'],'paymentId'=>$r['fk_paiement'] ? 'Pago #'.$r['fk_paiement'] : null,
             'error'=>$r['error_message'] ? 'Incidencia registrada; revisar en Dolibarr.' : '');
@@ -197,7 +197,8 @@ function sb_portal_tecnica($db,$entity)
         if($r['status']==='paid'){
             $emailStatus=$r['mail_status']==='sent' ? 'sent' : (in_array($r['mail_status'],array('pending','sending'),true) ? 'pending' : 'error');
             $recipient=$r['buyer_email'] ? preg_replace('/(^.).*(@.*$)/u','$1***$2',$r['buyer_email']) : 'No registrado';
-            $data['emails'][]=array_merge($row,array('status'=>$emailStatus,'statusLabel'=>array('sent'=>'Enviado','pending'=>'Pendiente','error'=>'Con error')[$emailStatus],
+            $mailDate=$emailStatus==='sent' && $r['mail_sent_at'] ? substr($r['mail_sent_at'],0,10) : $date;
+            $data['emails'][]=array_merge($row,array('date'=>$mailDate,'period'=>substr($mailDate,0,7),'status'=>$emailStatus,'statusLabel'=>array('sent'=>'Enviado','pending'=>'Pendiente','error'=>'Con error')[$emailStatus],
                 'recipient'=>$recipient,'attempts'=>(int)$r['mail_attempts'],'sentAt'=>$r['mail_sent_at'] ? str_replace(' ','T',$r['mail_sent_at']).'-05:00' : null,
                 'nextTry'=>$r['mail_next_try'] ? str_replace(' ','T',$r['mail_next_try']).'-05:00' : null,'error'=>$r['mail_error'] ? 'Error de envío registrado; revisar en Dolibarr.' : ''));
         }

@@ -59,7 +59,7 @@
       ) +
       ui.kpi(
         "Líder en ingresos",
-        leader ? leader.name : "—",
+        leader ? h.escape(leader.name) : "—",
         "award",
         null,
         "producto con mayor venta neta",

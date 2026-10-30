@@ -2,6 +2,11 @@
 (function () {
   'use strict';
   const B = window.SB_BOOTSTRAP, config = SB.config;
+  SB.reportCriteria = 'Datos académicos de Dolibarr; lectura sin modificar registros. ' + ({
+    direccion: 'Facturas normales válidas; importes netos PEN. Margen bruto con costo histórico, sin utilidad neta. Mes parcial frente al mes anterior completo.',
+    operaciones: 'Facturado no equivale a cobrado. Stock y lotes actuales al ' + B.meta.today + '. Kárdex reconstruido; pedidos abiertos actuales. Caja/inventario sin registros no equivalen a conciliación correcta.',
+    ti: 'Mercado Pago: registros existentes, sin cobrar ni enviar correos. Envío registrado no confirma entrega. No cubre pagos parciales, anticipos ni notas de crédito.'
+  })[B.area];
   SB.portalLink = function (id, state) {
     const params = new URLSearchParams({ area: B.area, reporte: id });
     if (state) {

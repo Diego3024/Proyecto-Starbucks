@@ -1,0 +1,2 @@
+# Keep Ubuntu installers executable after a Windows checkout or file copy.
+*.sh text eol=lf

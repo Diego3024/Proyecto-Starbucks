@@ -4,12 +4,20 @@ on:
     paths:
       - 'dolibarr/starbuckskpi/**'
       - 'tests/reportes/**'
+      - 'scripts/dev/copiar-reportes.sh'
+      - 'scripts/dev/package-reportes.py'
+      - 'scripts/reportes-peru/instalar_modulo.sh'
+      - '.gitattributes'
       - '.github/workflows/reportes-portal.yml'
   push:
     branches: [main]
     paths:
       - 'dolibarr/starbuckskpi/**'
       - 'tests/reportes/**'
+      - 'scripts/dev/copiar-reportes.sh'
+      - 'scripts/dev/package-reportes.py'
+      - 'scripts/reportes-peru/instalar_modulo.sh'
+      - '.gitattributes'
       - '.github/workflows/reportes-portal.yml'
 permissions:
   contents: read
@@ -23,7 +31,14 @@ jobs:
           node-version: '24'
       - name: Sintaxis PHP 8.3
         run: docker run --rm -v "$PWD:/app:ro" -w /app php:8.3-cli sh -c 'find dolibarr/starbuckskpi tests/reportes -name "*.php" -print0 | xargs -0 -n1 php -l'
+      - name: Adaptador de datos sin conexión ni escrituras
+        run: docker run --rm -v "$PWD:/app:ro" -w /app php:8.3-cli php tests/reportes/adapter.test.php
+      - name: Instaladores y paquete portable
+        run: |
+          bash -n scripts/dev/copiar-reportes.sh scripts/reportes-peru/instalar_modulo.sh
+          python3 scripts/dev/package-reportes.py
+          python3 tests/reportes/package.test.py
       - name: Sintaxis JavaScript y cálculos del portal
         run: |
           find dolibarr/starbuckskpi/portal -name '*.js' -print0 | xargs -0 -n1 node --check
-          node --test tests/reportes/portal.test.cjs
+          node --test tests/reportes/*.test.cjs

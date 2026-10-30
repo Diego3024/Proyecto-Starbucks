@@ -130,7 +130,7 @@
           "</strong> de las ventas del periodo.</span>"
         : "<span>No hay ventas en la selección.</span>") +
       '</p><p class="insight-item"><span>De cada S/ 100 de ventas netas, <strong>' +
-      h.money(Math.round(s.margin * 10000)) +
+      h.money(s.margin == null ? null : Math.round(s.margin * 10000)) +
       '</strong> corresponden al margen bruto.</span></p><p class="insight-item"><span><strong>' +
       h.number(s.recurring) +
       ' clientes identificados</strong> registran más de una compra en esta selección.</span></p></div><div class="insight-foot">' +

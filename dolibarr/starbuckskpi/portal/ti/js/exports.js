@@ -13,7 +13,8 @@
       [report.title],
       ["Periodo", report.period],
       ["Filtros", report.category],
-      ["Origen", "Datos de Dolibarr"],
+      ["Origen", "Dolibarr · Datos académicos"],
+      ["Criterios", SB.reportCriteria || "Consulta de solo lectura"],
       [],
     ];
     (report.kpis || []).forEach(function (k) {
@@ -94,7 +95,10 @@
       doc.text(clean(k[1]), x + 4, 53);
       doc.setFont("helvetica", "normal");
     });
-    var y = 67,
+    var y = 67;
+    var criteria = doc.splitTextToSize(clean(SB.reportCriteria || "Consulta de Dolibarr"), width - 30);
+    doc.setFontSize(7); doc.text(criteria, 15, y); y += criteria.length * 4 + 6;
+    var
       charts = SB.charts.all().filter(function (c) {
         return c.canvas && c.canvas.width;
       });
@@ -127,7 +131,7 @@
         doc.setFontSize(7);
         doc.setTextColor(145, 155, 137);
         doc.text(
-          "STARBUCKS | Area tecnica | Prototipo academico - Datos ilustrativos",
+          "STARBUCKS | Area tecnica | Dolibarr - Datos academicos",
           15,
           height - 8,
         );

@@ -117,7 +117,7 @@
         .map(function (cat) {
           return (
             '<div class="bar-item"><div class="bar-heading"><span>' +
-            cat.name +
+            h.escape(cat.name) +
             '</span><strong class="num">' +
             h.pct(s.revenue ? cat.value / s.revenue : 0) +
             '</strong></div><div class="bar-track"><div class="bar-fill" style="width:' +

@@ -113,11 +113,11 @@
         .map(function (c) {
           return (
             '<option value="' +
-            c.id +
+            h.escape(c.id) +
             '"' +
             (c.id === state.category ? " selected" : "") +
             ">" +
-            c.name +
+            h.escape(c.name) +
             "</option>"
           );
         })
@@ -357,7 +357,7 @@
             '<div class="breakdown-row"><span class="legend-dot" style="background:' +
             entry.color +
             '"></span><span class="breakdown-name">' +
-            entry.name +
+            h.escape(entry.name) +
             '</span><span class="breakdown-meta">' +
             (moneyValues
               ? '<span class="num">' + h.money(entry.value) + "</span>"
