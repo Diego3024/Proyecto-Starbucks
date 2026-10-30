@@ -31,6 +31,18 @@ test('Missing historical costs and empty denominators remain unmeasured', () => 
   assert.equal(s.h.dateLabel(null),'—');
 });
 function ops(data) {const s=load('operaciones',['helpers.js','operations.js']);s.data=data;return s;}
+test('Inventory summary identifies multiple counts across warehouses', () => {
+  const s=ops({});
+  let r=s.store.summary('inventory',[
+    { inventoryId:'INV1',date:'2026-01-31',difference:0,impactCents:0 },
+    { inventoryId:'INV1',date:'2026-01-31',difference:-1,impactCents:-300 },
+    { inventoryId:'INV2',date:'2026-01-31',difference:0,impactCents:0 },
+  ]);
+  assert.equal(r.inventoryCount,2);assert.equal(r.inventoryId,null);assert.equal(r.differences,1);
+  r=s.store.summary('inventory',[{ inventoryId:'INV1',date:'2026-01-31',difference:0,impactCents:0 }]);
+  assert.equal(r.inventoryCount,1);assert.equal(r.inventoryId,'INV1');
+  r=s.store.summary('inventory',[]);assert.equal(r.inventoryCount,0);assert.equal(r.inventoryId,null);
+});
 const filters={ date:'2026-10-20',warehouse:'1',status:'all',kind:'all',product:'1' };
 test('Kardex carries opening stock into a month without movements and respects warehouse', () => {
   const s=ops({ ledger:[

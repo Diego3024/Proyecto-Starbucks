@@ -204,7 +204,9 @@
       s.ok = s.total - s.differences;
       s.impact = sum(rows, "impactCents");
       s.date = rows.length ? rows[0].date : null;
-      s.inventoryId = rows.length ? rows[0].inventoryId : null;
+      var inventories = Array.from(new Set(rows.map(r => r.inventoryId)));
+      s.inventoryId = inventories.length === 1 ? inventories[0] : null;
+      s.inventoryCount = inventories.length;
     }
     if (id === "orders") {
       s.clients = new Set(rows.filter(r => r.kind === "client").map(r => r.reference)).size;

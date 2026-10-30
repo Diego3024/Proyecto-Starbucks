@@ -85,8 +85,7 @@
     tableTitle: "Comparación de inventario",
     subtitle: function (c) {
       return c.summary.date
-        ? "Inventario " +
-            c.summary.inventoryId +
+        ? (c.summary.inventoryCount > 1 ? c.summary.inventoryCount + " inventarios" : "Inventario " + c.summary.inventoryId) +
             " · " +
             h.dateLabel(c.summary.date) +
             " · último conteo disponible al corte"
