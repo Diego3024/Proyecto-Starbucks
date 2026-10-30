@@ -15,8 +15,8 @@ class modStarbucksDashboards extends DolibarrModules
         $this->family = 'other';
         $this->module_position = '95';
         $this->name = 'StarbucksDashboards';
-        $this->description = 'Dashboard académico de 23 reportes por área (descriptivos, integración web y predictivos), con indicadores consultados en Dolibarr';
-        $this->version = '1.2.0';
+        $this->description = 'Portal de reportes conectado a Dolibarr: Alta dirección, Área operativa y Área técnica';
+        $this->version = '2.0.0';
         $this->const_name = 'MAIN_MODULE_STARBUCKSDASHBOARDS';
         $this->picto = 'chart-bar';
         $this->dirs = array();
@@ -47,10 +47,8 @@ class modStarbucksDashboards extends DolibarrModules
 
         $areas = array(
             'dir' => array('direccion', 'Alta dirección'),
-            'ope' => array('operaciones', 'Operaciones'),
-            'ti' => array('ti', 'Sistemas y soporte TI'),
-            'pred' => array('predictivo', 'Anticipar (predictivo)'),
-            'guia' => array('guia', 'Cómo leer los reportes')
+            'ope' => array('operaciones', 'Área operativa'),
+            'ti' => array('ti', 'Área técnica')
         );
         $position = 1000;
         foreach ($areas as $key => $area) {

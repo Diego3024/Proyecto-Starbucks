@@ -1,57 +1,57 @@
 <?php
-/**
- * Dashboard de reportes por área: Alta dirección, Operaciones, Sistemas y soporte TI, Anticipar (predictivo) y guía.
- * 23 reportes: 18 descriptivos de la cohorte Perú + Pareto + ABC + integración web (21, 22, 23).
- * La página entrega la estructura; los datos llegan por reportes.php?datos=1 (JSON, solo lectura, con caché de 15 min)
- * y los cálculos se hacen en el navegador (js/sb-calculos.js), con las mismas fórmulas de lib/peru.php.
- */
+/** Authenticated, read-only report portal. The former 23-report interface is retired. */
 require '../../main.inc.php';
-require_once __DIR__.'/lib/reportes-datos.php';
-require_once __DIR__.'/lib/reportes-vista.php';
+require_once __DIR__.'/lib/portal-datos.php';
+if (!$user->hasRight('starbucksdashboards', 'read')) accessforbidden();
 
-if (!$user->hasRight('starbucksdashboards', 'read')) {
-    accessforbidden();
-}
-
-if (GETPOST('datos', 'int')) {
-    header('Content-Type: application/json; charset=UTF-8');
-    try {
-        $data = sb_rep_dataset($db, $conf->entity, (bool) GETPOST('refrescar', 'int'));
-    } catch (Throwable $e) {
-        dol_syslog('Starbucks reportes: '.$e->getMessage(), LOG_ERR);
-        http_response_code(503);
-        print json_encode(array('error' => 'No se pudieron leer los datos de reportes. Verifique que la cohorte Perú esté instalada.'));
-        $db->close();
-        exit;
+$pages = array(
+    'direccion'=>array('overview'=>'Resumen ejecutivo','sales'=>'Reporte de ventas','products'=>'Desempeño de productos','profitability'=>'Rentabilidad de productos','customers'=>'Clientes y recurrencia'),
+    'operaciones'=>array('sales'=>'Ventas facturadas del día','cash'=>'Cuadre de caja','stock'=>'Stock y reposición','ledger'=>'Kárdex de productos','inventory'=>'Diferencias de inventario','orders'=>'Pedidos y compras pendientes','expiry'=>'Lotes y vencimientos'),
+    'ti'=>array('payments'=>'Estado de pagos digitales','notifications'=>'Notificaciones de Mercado Pago','email'=>'Comprobantes por correo','consistency'=>'Consistencia de ventas digitales')
+);
+$area=GETPOST('area','aZ09'); if(!is_string($area) || !isset($pages[$area]))$area='direccion';
+$page=GETPOST('reporte','aZ09'); if(!is_string($page) || !isset($pages[$area][$page]))$page=array_key_first($pages[$area]);
+$areaNames=array('direccion'=>'Alta dirección','operaciones'=>'Área operativa','ti'=>'Área técnica');
+header('Cache-Control: private, no-store');
+header('X-Content-Type-Options: nosniff');
+try {
+    $data=sb_portal_dataset($db,(int)$conf->entity,$area);
+} catch(Throwable $e) {
+    dol_syslog('Portal reportes: '.$e->getMessage(), LOG_ERR);
+    http_response_code(503);
+    if(GETPOST('datos','int')) {
+        header('Content-Type: application/json; charset=utf-8');
+        print json_encode(array('error'=>'No se pudieron leer los datos de Dolibarr. Revise las fuentes y los permisos.'));exit;
     }
-    $etag = '"'.md5($data['meta']['huella'].'|'.$data['meta']['generado_ts']).'"';
-    header('Cache-Control: private, max-age=300');
-    header('ETag: '.$etag);
-    if (trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
-        http_response_code(304);
-    } else {
-        print json_encode($data, JSON_UNESCAPED_UNICODE);
-    }
-    $db->close();
-    exit;
+    print '<!doctype html><html lang="es"><meta charset="utf-8"><title>Reportes no disponibles</title><body><main><h1>No se pudieron cargar los reportes</h1><p>Verifique la conexión y las fuentes de Dolibarr. No se muestran cifras de demostración.</p><a href="'.htmlspecialchars(DOL_URL_ROOT.'/index.php',ENT_QUOTES,'UTF-8').'">Volver a Dolibarr</a></main></body></html>';exit;
 }
-
-$version = '1.2.0';
-llxHeader('', 'Reportes de gestión', '', '', 0, 0, '', '', '', 'mod-starbuckskpi page-reportes');
-print '<link rel="stylesheet" href="'.dol_escape_htmltag(dol_buildpath('/starbuckskpi/css/reportes.css', 1)).'?v='.$version.'">'."\n";
-
-$nonce = function_exists('getNonce') ? ' nonce="'.dol_escape_htmltag(getNonce()).'"' : '';
-print sb_rep_html('Reportes de gestión');
-print '<p class="opacitymedium" style="max-width:1320px;margin:4px auto 0;padding:0 16px">Datos en caché por 15 minutos: <a href="'.dol_escape_htmltag($_SERVER['PHP_SELF']).'?datos=1&amp;refrescar=1" target="_blank" rel="noopener">recalcular ahora</a>.</p>';
-
-// Chart.js 3.7.1 ya lo incluye Dolibarr en todas las páginas, salvo que se haya configurado otro motor de gráficos.
-if ((getDolGlobalString('MAIN_JS_GRAPH') && getDolGlobalString('MAIN_JS_GRAPH') != 'chart') || defined('DISABLE_JS_GRAPH')) {
-    print '<script'.$nonce.' src="'.DOL_URL_ROOT.'/includes/nnnick/chartjs/dist/chart.min.js"></script>'."\n";
-}
-print '<script'.$nonce.'>window.SB_DATASET_URL='.json_encode($_SERVER['PHP_SELF'].'?datos=1', JSON_UNESCAPED_SLASHES).';</script>'."\n";
-foreach (array('sb-calculos.js', 'sb-catalogo.js', 'sb-app.js') as $js) {
-    print '<script'.$nonce.' src="'.dol_escape_htmltag(dol_buildpath('/starbuckskpi/js/'.$js, 1)).'?v='.$version.'"></script>'."\n";
-}
-
-llxFooter();
-$db->close();
+if(GETPOST('datos','int')) { header('Content-Type: application/json; charset=utf-8'); print json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit; }
+$root=rtrim(dirname($_SERVER['SCRIPT_NAME']),'/');
+$version='2.0.0';
+$asset=function($file)use($root){return $root.'/'.$file.'?v='.substr(hash_file('sha256',__DIR__.'/'.$file),0,12);};
+$data['area']=$area;$data['page']=$page;$data['login']=$user->login;$data['erpHome']=DOL_URL_ROOT.'/index.php';$data['assets']=$root.'/portal/'.$area.'/';
+$h=function($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');};
+$nonce=function_exists('getNonce') ? ' nonce="'.$h(getNonce()).'"' : '';
+$css=array('base.css','layout.css','components.css');
+if($area==='operaciones')$css[]='operations.css';if($area==='ti')$css[]='technical.css';
+$scripts=array('config.js');
+$scriptsAfter=array('data.js','helpers.js');
+if($area==='operaciones')$scriptsAfter[]='operations.js';if($area==='ti')$scriptsAfter[]='technical.js';
+$scriptsAfter=array_merge($scriptsAfter,array('charts.js','ui.js','exports.js'));
+if($area==='operaciones')$scriptsAfter[]='report-kit.js';
+$pageFile=array('overview'=>'overview','sales'=>'sales','products'=>'products','profitability'=>'profitability','customers'=>'customers','cash'=>'cash','stock'=>'stock','ledger'=>'ledger','inventory'=>'inventory','orders'=>'orders','expiry'=>'expiry','payments'=>'payments','notifications'=>'notifications','email'=>'email','consistency'=>'consistency');
+$scriptsAfter[]='pages/'.$pageFile[$page].'.js';
+?><!doctype html>
+<html lang="es-PE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#006241"><title><?php print $h($pages[$area][$page].' · '.$areaNames[$area].' · Dolibarr'); ?></title>
+<?php foreach($css as $file) print '<link rel="stylesheet" href="'.$h($asset('portal/'.$area.'/css/'.$file)).'">'; ?>
+<link rel="stylesheet" href="<?php print $h($asset('portal/portal.css')); ?>">
+<script<?php print $nonce; ?>>window.SB_BOOTSTRAP=<?php print json_encode($data,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT|JSON_INVALID_UTF8_SUBSTITUTE); ?>;</script>
+<?php
+foreach(array('chart.umd.min.js','lucide.min.js','jspdf.umd.min.js','jspdf.plugin.autotable.min.js') as $file) print '<script defer'.$nonce.' src="'.$h($asset('portal/vendor/'.$file)).'"></script>';
+foreach($scripts as $file) print '<script defer'.$nonce.' src="'.$h($asset('portal/'.$area.'/js/'.$file)).'"></script>';
+print '<script defer'.$nonce.' src="'.$h($asset('portal/portal.js')).'"></script>';
+foreach($scriptsAfter as $file) print '<script defer'.$nonce.' src="'.$h($asset('portal/'.$area.'/js/'.$file)).'"></script>';
+print '<script defer'.$nonce.' src="'.$h($asset('portal/finish.js')).'"></script>';
+?></head><body data-page="<?php print $h($page); ?>"><div id="app"><p class="data-state">Preparando datos de Dolibarr…</p></div><noscript>Active JavaScript para consultar los reportes.</noscript></body></html>
+<?php $db->close(); ?>

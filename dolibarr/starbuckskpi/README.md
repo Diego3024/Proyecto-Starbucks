@@ -1,27 +1,46 @@
-# Reportes Starbucks para Dolibarr
+# Portal de reportes para Dolibarr
 
-**Estado vigente (versión 1.2.0, 29/10/2026):** el menú «Reportes Starbucks» abre `reportes.php`, el dashboard aprobado por el equipo. Tiene 23 reportes:
-- los 18 descriptivos de la cohorte, más Pareto y ABC;
-- los tres de integración web: 21 pedidos y cobros, 22 trazabilidad, 23 incidencias y comprobantes.
+Versión **2.0.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
 
-Está organizado en cinco pestañas: Alta dirección, Operaciones, Sistemas y soporte TI, Anticipar (predictivo) y Cómo leer. El dashboard anterior de seis pestañas se retiró: `index.php` solo redirige al área equivalente de `reportes.php` (el código antiguo queda en Git, commit 3ba3686, y en el respaldo del instalador).
+| Área | Vistas |
+| --- | --- |
+| Alta dirección | Resumen ejecutivo, ventas, productos, rentabilidad, clientes y recurrencia |
+| Área operativa | Ventas facturadas del día, caja, stock/reposición, kárdex, inventario, pedidos/compras, lotes/vencimientos |
+| Área técnica | Pagos digitales, notificaciones, correos, consistencia |
 
-- `reportes.php`: página y punto de datos `?datos=1` (JSON, solo lectura, caché de 15 minutos en `DOL_DATA_ROOT/starbuckskpi`).
-- `lib/reportes-datos.php`: todas las consultas; reutiliza `sb_pe_sql()` de `lib/peru.php`. `lib/reportes-vista.php`: estructura HTML.
-- `js/sb-calculos.js` (fórmulas), `js/sb-catalogo.js` (reportes, KPI y deducciones), `js/sb-app.js` (interfaz). Usa Chart.js 3.7.1, el que trae Dolibarr.
-- **Filtros:** fechas de hasta 800 días o acceso rápido por mes o año; sede; canal (Tienda, Recojo, Delivery, Web); comparación con el período anterior o el mismo período del año anterior; datos web «Simulación académica» u «Operación real».
-- `sql/04_estructura_web_simulada.sql`: tablas `sbpe_web_*` y `sbpe_carga`. `sql/06_menu_reportes.sql`: menú, con su `…_revertir.sql`.
+Los filtros recalculan indicadores, gráficos y tablas. El detalle permite búsqueda, orden, paginación y consulta individual. CSV/PDF respetan filtros y búsqueda; los indicadores representan la selección completa de filtros. Se puede imprimir con el estilo del reporte. Las bibliotecas y licencias están en `portal/vendor`; no se requieren CDN ni servicios externos.
 
-**Instalar** en esta laptop:
+## Fuentes y criterios
+
+- `lib/portal-datos.php` realiza consultas SELECT con prefijo de tablas y entidad de la sesión. El HTML y `?datos=1` requieren sesión y permiso `starbucksdashboards.read`. No hay caché compartida; las respuestas son privadas y sin almacenamiento.
+- Ventas: facturas normales válidas, estados 1/2; los importes son netos en PEN. No incluye borradores, notas de crédito ni anticipos. Una factura con varias líneas cuenta una vez. Recurrencia significa más de una factura por cliente en la selección.
+- Margen bruto: venta neta menos costo histórico `buy_price_ht` de las líneas. No equivale a utilidad neta. Un costo ausente impide presentar margen; no se sustituye por cero. Los meses parciales se comparan con el mes anterior completo y se advierte en pantalla.
+- Stock: saldo físico actual por producto/almacén activo. Valor referencial con PMP o costo registrado, sin valorar stock positivo sin costo. Mínimos: propiedad por almacén, cohorte `sbpe_sede_producto` si existe o mínimo del producto. No reconstruye stock histórico.
+- Kárdex: movimientos nativos; el saldo inicial suma los anteriores al mes y el final aplica entradas/salidas hasta el corte, incluso en meses sin movimientos. No se mezclan productos con distintas unidades.
+- Pedidos: líneas abiertas de clientes y proveedores, descontando expediciones/recepciones confirmadas; usa el vínculo de almacén de la cohorte cuando existe. El conteo de documentos elimina duplicados. No reconstruye el estado histórico de pedidos cerrados posteriormente.
+- Inventario: último día de conteos finalizados (`status=2`) hasta el corte. Lotes: saldo positivo actual y fecha `eatby`; conserva `sellby` por separado. No cambia existencias ni regulariza diferencias.
+- Área técnica: tablas actuales de `demomercadopago`. Entorno de cada operación; correos enmascarados y errores resumidos. Consistencia solo evalúa operaciones pagadas o con error de sincronización, comparando factura válida y pago asignado en la misma moneda. No cubre pagos parciales, anticipos ni notas de crédito.
+
+**Datos ausentes:** esta VM no tiene cierres de caja, inventarios finalizados ni operaciones de Mercado Pago. Se informa su ausencia; no se interpreta como conciliación correcta. Caja queda sin importes hasta validar la relación POS–almacén y la semántica del cierre. Culqi no está instalado y no se simula. Las facturas académicas actuales están pendientes de cobro. No se cobra, reintenta, envía correo ni llama a pasarelas.
+
+El adaptador rechaza una fuente que supere 50.000 filas en lugar de mostrar totales truncados; requerirá paginación del servidor para volúmenes mayores. Verificado en Dolibarr 24.0.1, PHP 8.3 y MariaDB 10.11 de Ubuntu. No se modifica el núcleo del ERP, la tienda ni Vercel.
+
+## Actualizar después de aprobar el PR
+
+1. Respaldar el código del módulo y actualizar la rama principal.
+2. Copiar con `sudo bash scripts/dev/copiar-reportes.sh /var/www/dolibarr/htdocs`. El helper conserva un respaldo; incluye bibliotecas y licencias. No carga datos ni ejecuta SQL.
+3. Actualizar el menú reactivando StarbucksDashboards desde la configuración de módulos, o aplicar `sql/07_menu_portal.sql` sobre la base de la instalación. Ese SQL solo retira las dos entradas antiguas y renombra las áreas existentes; usa el prefijo `llx_` por defecto. No ejecutar el antiguo `06_menu_reportes.sql` después.
+4. Entrar a `custom/starbuckskpi/reportes.php` con el permiso de consulta y revisar las tres áreas. Los enlaces antiguos con áreas retiradas abren Alta dirección.
+
+La vista `starbuckskpi_preview` de la VM es independiente y sirve para revisar el PR; no registra otro módulo ni sustituye el principal antes de aprobarlo. No se incluyen credenciales, volcados ni datos privados en Git.
+
+## Comprobar
 
 ```bash
-sudo bash scripts/reportes-peru/instalar_modulo.sh
+node --test tests/reportes/portal.test.cjs
+php tests/reportes/verificar-datos.php /var/www/dolibarr/htdocs
 ```
 
-Después, si el menú no está actualizado, cargar `sql/06_menu_reportes.sql` en MariaDB. En la VM del equipo usar `sudo bash scripts/dev/copiar-reportes.sh /var/www/dolibarr/htdocs` (ahora incluye `.js`). Datos y límites: [README de cohorte](../../scripts/reportes-peru/README.md). Guía: [Windows con VM Linux](../../docs/equipo/GUIA_WINDOWS_VM.md).
+La segunda comprobación se ejecuta en el entorno del ERP y solo permite SELECT: compara totales de facturas y concilia stock/kárdex por producto y almacén. No carga fixtures en el ERP. El workflow `reportes-portal.yml` comprueba sintaxis PHP 8.3, JavaScript y cálculos sin credenciales de la VM.
 
-**Límites:**
-- Los datos son sintéticos.
-- Las facturas no tienen cobro.
-- El predictivo usa métodos simples con su error de prueba; no son modelos entrenados.
-- Las metas del semáforo son propuestas del equipo.
+Los antiguos `lib/reportes-datos.php`, `lib/peru.php` y recursos de cálculo quedan como compatibilidad para herramientas existentes; `reportes.php` ya no los usa ni muestra el catálogo anterior. No se ejecutan los SQL históricos de carga al actualizar.

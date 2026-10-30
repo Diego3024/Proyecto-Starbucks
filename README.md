@@ -2,7 +2,7 @@
 
 ## Equipo en Windows o máquina virtual Linux
 
-Empezar por [agente.md: contexto e instalación del equipo](agente.md) y la [actualización al dashboard de 23 reportes](docs/equipo/ACTUALIZACION_REPORTES_23.md). El código incluye tres áreas, Anticipar y Cómo leer, más el selector de local en checkout. Los generadores de datos 2025–2026 requieren adaptar los IDs a cada instalación; no se comparte la base privada. El Word de planificación y parte de la guía anterior describen la versión histórica de 20 reportes.
+El módulo de reportes 2.0.0 reemplaza la interfaz de 23 reportes por los diseños de Alta dirección, Área operativa y Área técnica, conectados a los datos actuales de Dolibarr. Criterios, límites y actualización: [Portal de reportes](dolibarr/starbuckskpi/README.md). La [guía anterior](docs/equipo/ACTUALIZACION_REPORTES_23.md) queda como referencia histórica. Esta actualización no modifica la tienda ni su alojamiento.
 
 Para instalar una copia local de pruebas y colaborar en reportes, comenzar por [la guía Windows con VM Ubuntu](docs/equipo/GUIA_WINDOWS_VM.md), descargar [la guía en Word](docs/equipo/Guia_equipo_Windows_VM_Linux.docx) y revisar [el acuerdo histórico de rediseño](docs/equipo/REDISENO_REPORTES.md). Para trabajar en reportes no hace falta habilitar cobros, correo, túneles ni Gemini, pero sí preparar las estructuras de integración que consulta el dashboard. El repositorio incluye los módulos y SQL académicos, no el núcleo Dolibarr ni la base privada.
 
