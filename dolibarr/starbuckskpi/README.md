@@ -1,9 +1,27 @@
 # Reportes Starbucks para Dolibarr
 
-Estado vigente: seis dashboards con 18 descriptivos conectados a la cohorte académica Perú, más Pareto y ABC operativos. Las tarjetas de dos predicciones y una simulación permanecen pendientes. El contador histórico de 21 corresponde a 18 + 3 propuestas, no a 21 reportes implementados.
+**Estado vigente (versión 1.2.0, 29/10/2026):** el menú «Reportes Starbucks» abre `reportes.php`, el dashboard aprobado por el equipo. Tiene 23 reportes:
+- los 18 descriptivos de la cohorte, más Pareto y ABC;
+- los tres de integración web: 21 pedidos y cobros, 22 trazabilidad, 23 incidencias y comprobantes.
 
-Instalación para el equipo: [guía de Windows con VM Linux](../../docs/equipo/GUIA_WINDOWS_VM.md). Datos y límites: [README de cohorte](../../scripts/reportes-peru/README.md). Rediseño pendiente: [acuerdo](../../docs/equipo/REDISENO_REPORTES.md).
+Está organizado en cinco pestañas: Alta dirección, Operaciones, Sistemas y soporte TI, Anticipar (predictivo) y Cómo leer. El dashboard anterior de seis pestañas se retiró: `index.php` solo redirige al área equivalente de `reportes.php` (el código antiguo queda en Git, commit 3ba3686, y en el respaldo del instalador).
 
-En Ubuntu copiar mediante `sudo bash scripts/dev/copiar-reportes.sh /var/www/dolibarr/htdocs` desde la raíz del repositorio y activar StarbucksDashboards con su permiso. Para instalación externa crear ZIP con `python3 scripts/dev/package-reportes.py`. El SQL se importa por separado, una sola vez en la base local compatible. No descargar un ZIP antiguo ni copiar credenciales.
+- `reportes.php`: página y punto de datos `?datos=1` (JSON, solo lectura, caché de 15 minutos en `DOL_DATA_ROOT/starbuckskpi`).
+- `lib/reportes-datos.php`: todas las consultas; reutiliza `sb_pe_sql()` de `lib/peru.php`. `lib/reportes-vista.php`: estructura HTML.
+- `js/sb-calculos.js` (fórmulas), `js/sb-catalogo.js` (reportes, KPI y deducciones), `js/sb-app.js` (interfaz). Usa Chart.js 3.7.1, el que trae Dolibarr.
+- **Filtros:** fechas de hasta 800 días o acceso rápido por mes o año; sede; canal (Tienda, Recojo, Delivery, Web); comparación con el período anterior o el mismo período del año anterior; datos web «Simulación académica» u «Operación real».
+- `sql/04_estructura_web_simulada.sql`: tablas `sbpe_web_*` y `sbpe_carga`. `sql/06_menu_reportes.sql`: menú, con su `…_revertir.sql`.
 
-El rediseño de tres áreas inspirado en Base44 todavía no está implementado aquí. Los gráficos actuales se consultan en la base local; no son los datos DEMO-BASE44.
+**Instalar** en esta laptop:
+
+```bash
+sudo bash scripts/reportes-peru/instalar_modulo.sh
+```
+
+Después, si el menú no está actualizado, cargar `sql/06_menu_reportes.sql` en MariaDB. En la VM del equipo usar `sudo bash scripts/dev/copiar-reportes.sh /var/www/dolibarr/htdocs` (ahora incluye `.js`). Datos y límites: [README de cohorte](../../scripts/reportes-peru/README.md). Guía: [Windows con VM Linux](../../docs/equipo/GUIA_WINDOWS_VM.md).
+
+**Límites:**
+- Los datos son sintéticos.
+- Las facturas no tienen cobro.
+- El predictivo usa métodos simples con su error de prueba; no son modelos entrenados.
+- Las metas del semáforo son propuestas del equipo.

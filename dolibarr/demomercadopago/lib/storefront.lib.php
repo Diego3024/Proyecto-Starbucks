@@ -21,7 +21,8 @@ function mp_web_catalog($db): array {
             'stock'=>max(0,$physical-mp_web_reserved($db,$p->rowid,$warehouse))];
     }
     return ['status'=>'connected','products'=>$products,'payment'=>['environment'=>'production','publicKey'=>getDolGlobalString('DEMOMP_LIVE_PUBLIC_KEY'),
-        'enabled'=>getDolGlobalInt('DEMOMP_LIVE_ENABLED')===1,'minimum'=>getDolGlobalInt('DEMOMP_WEB_MIN_CENTS',200)/100,'maximum'=>getDolGlobalInt('DEMOMP_LIVE_LIMIT_CENTS')/100]];
+        'enabled'=>getDolGlobalInt('DEMOMP_LIVE_ENABLED')===1,'minimum'=>getDolGlobalInt('DEMOMP_WEB_MIN_CENTS',200)/100,'maximum'=>getDolGlobalInt('DEMOMP_LIVE_LIMIT_CENTS')/100],
+        'locales'=>mp_web_locales($db)];
 }
 function mp_web_cap(string $key): string {
     return hash_hmac('sha256','checkout:'.$key,dol_decode(getDolGlobalString('DEMOMP_WEB_API_KEY')));
@@ -35,6 +36,8 @@ function mp_web_create($db,array $body): array {
             if(!hash_equals($previous->request_hash,$hash))throw new InvalidArgumentException('La clave de compra ya corresponde a otro carrito.');
             return mp_web_view($db,mp_sale($db,$previous->sale_id),mp_web_cap($data['key']));
         }
+        $localLabel=isset($data['local'])?mp_web_local_label($db,$data['local']):null;
+        if(isset($data['local'])&&$localLabel===null)throw new InvalidArgumentException('Elija un local válido.');
         $actor=mp_web_actor($db);$warehouse=getDolGlobalInt('DEMOMP_WEB_WAREHOUSE_ID');mp_valid_warehouse($db,$warehouse);
         $products=[];
         foreach($data['items'] as $ref=>$qty) {
@@ -55,7 +58,7 @@ function mp_web_create($db,array $body): array {
                 if($customerId<=0)throw new RuntimeException('No se pudo registrar el cliente.');
             }
             $order=new Commande($db);$order->socid=$customerId;$order->date=dol_now();$order->date_commande=dol_now();
-            $order->ref_client='WEB-'.substr($data['key'],0,12);$order->note_private='Origen: tienda web Starbucks. Cobro real Yape. Documento interno sin validez tributaria.';
+            $order->ref_client='WEB-'.substr($data['key'],0,12);$order->note_private='Origen: tienda web Starbucks. Cobro real Yape. Documento interno sin validez tributaria.'.($localLabel?' Local: '.$localLabel.' ('.$data['local'].').':'');
             $id=$order->create($actor);if($id<=0)throw new RuntimeException('No se pudo crear el pedido web.');
             $lines=[];
             foreach($products as $entry) {
@@ -72,7 +75,8 @@ function mp_web_create($db,array $body): array {
             $cap=mp_web_cap($data['key']);$expires=time()+900;$first=$lines[0];
             mp_query($db,'INSERT INTO '.MAIN_DB_PREFIX."demomercadopago_sale (entity,fk_commande,fk_product,fk_entrepot,fk_soc,qty,amount_cents,status,datec,environment,actor_id,checkout_hash,checkout_expires,buyer_email) VALUES (".(int)$GLOBALS['conf']->entity.','.$id.','.$first['product_id'].','.$warehouse.','.$customerId.','.$first['quantity'].','.$amount.",'pending','".$db->idate(dol_now())."','production',".$actor->id.",'".hash('sha256',$cap)."',".$expires.",'".$db->escape($data['email'])."')");
             $saleId=(int)$db->last_insert_id(MAIN_DB_PREFIX.'demomercadopago_sale');
-            mp_query($db,'INSERT INTO '.MAIN_DB_PREFIX."demomp_web_cart (sale_id,entity,request_key,request_hash,buyer_name,items_json,reservation_until) VALUES (".$saleId.','.(int)$GLOBALS['conf']->entity.",'".$db->escape($data['key'])."','".$hash."','".$db->escape($data['name'])."','".$db->escape(json_encode($lines,JSON_UNESCAPED_UNICODE))."',".$expires.')');
+            // local_code solo se escribe cuando el comprador eligió un local (la columna llega con sql/locales_web.sql).
+            mp_query($db,'INSERT INTO '.MAIN_DB_PREFIX."demomp_web_cart (sale_id,entity,request_key,request_hash,buyer_name,items_json,reservation_until".(isset($data['local'])?',local_code':'').") VALUES (".$saleId.','.(int)$GLOBALS['conf']->entity.",'".$db->escape($data['key'])."','".$hash."','".$db->escape($data['name'])."','".$db->escape(json_encode($lines,JSON_UNESCAPED_UNICODE))."',".$expires.(isset($data['local'])?",'".$db->escape($data['local'])."'":'').')');
             if($db->commit()!==1)throw new RuntimeException('No se confirmó el pedido.');
             return mp_web_view($db,mp_sale($db,$saleId),$cap);
         }catch(Throwable $e){$db->rollback();throw $e;}
@@ -89,5 +93,6 @@ function mp_web_view($db,$s,string $cap): array {
     return ['checkout'=>$cap,'status'=>$expired?'expired':$s->status,'orderRef'=>$s->order_ref,'invoiceRef'=>$s->invoice_ref,
         'amountCents'=>(int)$s->amount_cents,'subtotalCents'=>isset($s->invoice_subtotal)?(int)round($s->invoice_subtotal*100):null,'taxCents'=>isset($s->invoice_tax)?(int)round($s->invoice_tax*100):null,
         'currency'=>'PEN','name'=>$web->buyer_name,'email'=>$s->buyer_email,'items'=>mp_sale_items($db,$s),
+        'local'=>$web->local_code??null,'localLabel'=>mp_web_local_label($db,$web->local_code??null,false),
         'canPay'=>!$expired&&(!$s->attempt_key||$s->status==='rejected')&&$s->status!=='paid','paidAt'=>$s->date_paid?date(DATE_ATOM,$db->jdate($s->date_paid)):null,'paymentId'=>$s->status==='paid'?$s->charge_id:null,'expiresAt'=>(int)$s->checkout_expires];
 }

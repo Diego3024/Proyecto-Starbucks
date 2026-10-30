@@ -139,3 +139,44 @@ El dashboard **Inventario** (`dashboard=1`) incluye un análisis ABC para los **
 - La columna de stock muestra el saldo actual por almacén o sede; no reconstruye existencias históricas. El análisis no modifica el stock ni genera compras.
 
 Código: `dolibarr/starbuckskpi/lib/abc.php`. Verificación de solo lectura: `scripts/reportes-peru/verificar_abc.php`.
+
+## Extensión 2025–2026 (EXT2526), aplicada el 29/10/2026
+
+A pedido del usuario, que veía meses con muchas ventas y otros casi vacíos, se completaron datos sintéticos **directamente en MariaDB** para todo 2025 y 2026, hasta el corte del 23/10/2026. Antes de cargarlos se hizo un respaldo completo: `runtime/backups/dolibarr-antes-extension-2025-2026-20261029-205651.sql.gz`.
+
+**Archivos:**
+- Generador determinista: `scripts/reportes-peru/generar_extension_2025_2026.py`.
+- Estructura: `dolibarr/starbuckskpi/sql/04_estructura_web_simulada.sql`.
+- SQL generado y su reversión, privados, en `runtime/extension-2025-2026/`. La reversión se probó: restauró los conteos originales y los invariantes.
+
+**Contenido:**
+- **Ventas:** 10.206 nuevas (8.944 de tienda, recojo y delivery entre el 01/01/2025 y el 25/06/2026, y 1.262 web pagadas). Tienen tendencia, estacionalidad (julio y diciembre altos), feriados, día de la semana y horas reales.
+  - La canasta es igual a la de la cohorte (ticket de ≈ S/ 44 en 2026; precios 2025 un 5 % menores).
+  - Cada venta tiene pedido, factura, enlace pedido→factura, `sbpe_venta` y movimiento de stock.
+  - Hay 210 clientes nuevos: 60 de tienda que abandonan y 150 de la web.
+- **Inventario simulado:**
+  - 1.495 órdenes de compra con 4.053 recepciones, de 3 proveedores con distinta confiabilidad (OTIF 2025: 52 %).
+  - 156 quiebres reales cuando el stock llegó a cero, y 581 mermas.
+  - Ajustes de cierre: **`llx_product_stock` quedó exactamente igual** y la suma de movimientos coincide con el saldo.
+- **Canal WEB (desde el 01/09/2025):**
+  - 1.531 pedidos en `sbpe_web_pedido` (1.262 pagados, 4 pagos sin sincronizar al corte, 128 cancelados, 64 expirados, 73 rechazados).
+  - 1.591 intentos de pago y 202 incidencias, 7 abiertas al corte. Incluye una falla SMTP simulada en marzo de 2026 y una semana inestable del 15 al 23/10.
+  - **No se tocaron `llx_demomercadopago_sale` ni `llx_demomp_web_cart`**: el conciliador de producción no ve estos datos y no hay cobros.
+- **Auxiliares hasta el 23/09/2026:** 53.004 franjas de capacidad, 12.010 intervalos de monitoreo (con fallas de PAGOS en noviembre de 2025 y de CONEXIÓN en Cusco en marzo de 2026), 1.427 encuestas y 322 reclamos. Así no cambian los auxiliares del período predeterminado.
+- **Trazabilidad:** usa el lote `SBPEDEMO261023` para que las vistas lo incluyan, con referencias `DEMOX-*`, `inventorycode` `SBPEDEMO261023-EXT`, `module_source` `zzpe_sbpe_demo_ext` y el registro `sbpe_carga` con código `EXT2526`.
+
+**Verificaciones:**
+- Sin diferencias entre las facturas y sus líneas, los pedidos y sus facturas, los enlaces y los pedidos web y sus facturas.
+- Stock, ventas de Mercado Pago, pagos, `llx_const`, la cohorte original (2.160 / S/ 94.717,20) y el piloto (240) quedaron **idénticos**.
+- En el período predeterminado, merma, reclamos, OTIF y quiebres no cambian; las ventas pasan de 540 a 701 por el canal WEB.
+- `verificar_reportes.php` ahora excluye el canal WEB al contar la cohorte original.
+
+**No repetir la carga:** el SQL se detiene si `sbpe_carga` ya tiene `EXT2526`.
+
+## Entrega del código actual y portabilidad
+
+El dashboard v1.2.0 de 23 reportes está incluido en el repositorio. Para instalarlo en una copia del equipo, seguir `docs/equipo/ACTUALIZACION_REPORTES_23.md`: cohorte base, estructura web 04, código y menú. Las referencias anteriores a seis dashboards y predictivos pendientes describen el estado histórico.
+
+Los generadores EXT2526 y EXT2526P son fuentes del trabajo realizado, **no instaladores portables**: conservan IDs y relaciones de la laptop. El respaldo actual confirma ambas marcas y las tablas de locales/registros. No repetir las cargas en la base principal. Resolver los IDs y validar una migración en una copia nueva antes de usarlos en otro equipo.
+
+Los datasets y referencias SQL exportados del prototipo se mantienen fuera de Git. Una instalación solo de reportes puede funcionar sin tablas operativas de pagos: la fuente real se declara no disponible, conservando las consultas académicas.

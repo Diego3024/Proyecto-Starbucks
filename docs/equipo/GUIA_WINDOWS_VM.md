@@ -2,6 +2,8 @@
 
 Actualización 29 de octubre de 2026. Repositorio: https://github.com/Diego3024/Proyecto-Starbucks
 
+> Actualización posterior del 29/10: el dashboard aprobado de 23 reportes ya está incluido en el código. Esta guía describe el montaje del entorno y la cohorte base; sus menciones a seis dashboards, predictivos pendientes y fixture web inexistente son históricas. Después de preparar el entorno, seguir [ACTUALIZACION_REPORTES_23.md](ACTUALIZACION_REPORTES_23.md) y [agente.md](../../agente.md). La extensión completa de datos 2025–2026 aún requiere adaptar IDs para otra instalación. El Word anterior no incorpora esta actualización.
+
 ## 1 Elegir el entorno y entender el alcance
 
 La ruta recomendada es Windows como anfitrión y Ubuntu 24.04 LTS de 64 bits como invitado en VirtualBox. Si el equipo ya utiliza VMware, puede conservarlo: los comandos dentro de Ubuntu son iguales. No necesitan instalar ambos hipervisores. Esta guía no depende de Extension Pack ni de funciones de pago.

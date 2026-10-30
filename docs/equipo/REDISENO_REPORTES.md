@@ -1,4 +1,7 @@
-# Acuerdo de rediseño pendiente
+# Acuerdo de rediseño (implementado el 29/10/2026)
+
+**Estado:** el equipo aprobó el prototipo. Está integrado en `dolibarr/starbuckskpi/reportes.php` (versión 1.2.0): tres áreas, más Anticipar (predictivo) y Cómo leer; 23 reportes, incluidos 21–23 con datos web simulados (`sbpe_web_*`) o la operación real; filtros de canal, año anterior y fuente web. Los datos se completaron para 2025–2026 (ver la extensión EXT2526 en scripts/reportes-peru/README.md). El dashboard anterior (index.php de seis pestañas, css/dashboard.css, lib/reports.php, live.php y sales-history.php) se retiró; index.php redirige al nuevo. El texto de abajo es el acuerdo original.
+
 
 Referencia visual: https://original-star-view-hub.base44.app . La aplicación usa DEMO-BASE44; sus cifras no se cargan al ERP. El código del prototipo no se ha importado a este repositorio.
 

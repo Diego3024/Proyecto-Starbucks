@@ -17,3 +17,6 @@ legacy
 tests
 supabase
 *.log
+
+prototipos
+agente.md

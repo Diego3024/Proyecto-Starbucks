@@ -20,8 +20,9 @@ foreach(sb_pe_catalog() as $id=>$d){
     $output[$id]=array('filas'=>count($r['rows']),'metricas'=>$r['metrics']);
 }
 $_GET=array('desde'=>'2026-06-26','hasta'=>'2026-10-23');$all=sb_pe_context($db,1);
-$r=sb_pe_rows($db,sb_pe_sql('sbpe_v_venta',$all,'SELECT COUNT(*) n FROM sbpe_v_venta'));check((int)$r[0]['n']===2160,'Full-period sales count');
-$_GET['sede']=2;$one=sb_pe_context($db,1);$r=sb_pe_rows($db,sb_pe_sql('sbpe_v_venta',$one,'SELECT COUNT(*) n,COUNT(DISTINCT sede_id) sedes FROM sbpe_v_venta'));check((int)$r[0]['n']===360 && (int)$r[0]['sedes']===1,'Branch scope');
+// Desde EXT2526 el período también tiene ventas del canal WEB simulado; la cohorte original sigue siendo 2.160 / 360 por sede.
+$r=sb_pe_rows($db,sb_pe_sql('sbpe_v_venta',$all,"SELECT COUNT(*) n FROM sbpe_v_venta WHERE canal<>'WEB'"));check((int)$r[0]['n']===2160,'Full-period sales count');
+$_GET['sede']=2;$one=sb_pe_context($db,1);$r=sb_pe_rows($db,sb_pe_sql('sbpe_v_venta',$one,"SELECT COUNT(*) n,COUNT(DISTINCT sede_id) sedes FROM sbpe_v_venta WHERE canal<>'WEB'"));check((int)$r[0]['n']===360 && (int)$r[0]['sedes']===1,'Branch scope');
 // Deduplication across branches, weighted sums and cutoff isolation.
 $r=sb_pe_report($db,'3.7.4.1',$all);$raw=sb_pe_rows($db,sb_pe_sql('sbpe_v_venta',$all,'SELECT COUNT(DISTINCT cliente_id) n FROM sbpe_v_venta'));check($r['metrics'][0][1]===sb_pe_number($raw[0]['n']),'National customers must be deduplicated');
 $_GET=array('desde'=>'2027-01-01','hasta'=>'2027-01-31');$empty=sb_pe_context($db,1);

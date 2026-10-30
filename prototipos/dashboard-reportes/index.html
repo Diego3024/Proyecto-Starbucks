@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reportes de gestión · prototipo</title>
+<!-- Mismos archivos que usa Dolibarr (enlace simbólico modulo/ → dolibarr/starbuckskpi). -->
+<link rel="stylesheet" href="modulo/css/reportes.css">
+<style>body{margin:0;background:#f4f7f5}</style>
+</head>
+<body>
+<div class="sb-proto"><div class="sb-shell">
+  <header class="sb-hero"><div><div class="sb-eyebrow">Proyecto académico · Dolibarr · módulo starbuckskpi</div>
+    <h1>Reportes de gestión — prototipo</h1><p>Primero vemos <b>qué pasó</b>, luego <b>qué deducimos</b> y al final <b>qué podría pasar</b>.</p></div>
+    <span class="sb-badge-demo" id="sb-badge">Datos sintéticos</span></header>
+  <form class="sb-filters" id="sb-filters" aria-label="Filtros">
+    <label>Acceso rápido<select id="f-preset"></select></label>
+    <label>Desde<input type="date" name="desde" id="f-desde"></label>
+    <label>Hasta (corte)<input type="date" name="hasta" id="f-hasta"></label>
+    <button type="submit" class="sb-btn sb-btn-primary">Aplicar fechas</button>
+    <label>Sede<select name="sede" id="f-sede"><option value="0">Todas las sedes</option></select></label>
+    <label>Canal<select name="canal" id="f-canal"><option value="">Todos</option><option value="TIENDA">Tienda</option><option value="RECOJO">Recojo</option><option value="DELIVERY">Delivery</option><option value="WEB">Web</option></select></label>
+    <label>Comparar con<select name="comparar" id="f-comparar"><option value="anterior">Período anterior</option><option value="anio">Mismo período del año anterior</option></select></label>
+    <label>Datos web (21–23)<select name="web" id="f-web"><option value="sim">Simulación académica</option><option value="real">Operación real</option></select></label>
+  </form>
+  <p class="sb-context" id="sb-context" aria-live="polite"></p>
+  <nav class="sb-tabs" role="tablist" aria-label="Áreas del dashboard" id="sb-tabs"></nav>
+  <section id="sb-view" aria-live="polite"></section>
+  <p class="sb-foot" id="sb-foot"></p>
+</div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.7.1/chart.min.js"></script>
+<script src="datos/dataset.js"></script>
+<script src="modulo/js/sb-calculos.js"></script>
+<script src="modulo/js/sb-catalogo.js"></script>
+<script src="modulo/js/sb-app.js"></script>
+</body>
+</html>

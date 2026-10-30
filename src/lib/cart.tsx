@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { toast } from "sonner";
 import { products, memberships, storeProducts, productRefs, type Product } from "./products";
 import { useAuth } from "./auth";
-import type { DolibarrCatalogProduct, DolibarrCatalogResponse, PaymentConfiguration, WebOrder } from "./dolibarr.types";
+import type { DolibarrCatalogProduct, DolibarrCatalogResponse, PaymentConfiguration, WebLocal, WebOrder } from "./dolibarr.types";
 import fallbackImage from "@/assets/products/coffee-reserve.jpg";
 import { catalogPresentation } from "./catalog-presentation";
 
@@ -13,7 +13,7 @@ export type Order = {
 };
 type CartState = {
   ids: number[]; items: CartItem[]; subtotal: number; lastOrder: Order | null; orders: Order[];
-  catalog: Product[]; inventory: DolibarrCatalogProduct[]; stockStatus: "loading" | "connected" | "unavailable"; payment: PaymentConfiguration | undefined;
+  catalog: Product[]; inventory: DolibarrCatalogProduct[]; locales: WebLocal[]; stockStatus: "loading" | "connected" | "unavailable"; payment: PaymentConfiguration | undefined;
   refreshStock: () => Promise<void>; resolveProduct: (p: Product) => Product;
   add: (id: number) => boolean; removeOne: (id: number) => void; removeAll: (id: number) => void; clear: () => void;
   confirmOrder: (snapshot: WebOrder) => Order; setMembership: (id: number) => void; viewOrder: (order: Order) => void;
@@ -30,6 +30,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [inventory, setInventory] = useState<DolibarrCatalogProduct[]>([]);
   const [stockStatus, setStockStatus] = useState<CartState["stockStatus"]>("loading");
   const [payment, setPayment] = useState<PaymentConfiguration>();
+  const [locales, setLocales] = useState<WebLocal[]>([]);
   useEffect(() => { try { const saved: unknown = JSON.parse(localStorage.getItem("sbx-cart-v2") || "[]"); if (Array.isArray(saved)) setIds(saved.filter((v) => Number.isInteger(v) && v > 0).slice(0,200)); } catch {} setCartReady(true); }, []);
   useEffect(() => { if (cartReady) localStorage.setItem("sbx-cart-v2", JSON.stringify(ids)); }, [ids, cartReady]);
   useEffect(() => {
@@ -41,7 +42,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const r = await fetch("/api/dolibarr/catalog", { cache: "no-store", signal: AbortSignal.timeout(12_000) });
       const d = await r.json() as DolibarrCatalogResponse;
       if (!r.ok || d.status !== "connected" || !Array.isArray(d.products)) throw new Error();
-      setInventory(d.products); setPayment(d.payment); setStockStatus("connected");
+      setInventory(d.products); setPayment(d.payment); setLocales(Array.isArray(d.locales) ? d.locales.filter((l) => typeof l?.code === "string" && typeof l?.label === "string") : []); setStockStatus("connected");
     } catch { setInventory([]); setPayment(undefined); setStockStatus("unavailable"); }
   }, []);
   useEffect(() => {
@@ -76,7 +77,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
     if (user) setOrders((current) => { const next=[order,...current.filter((o) => o.number !== order.number)];localStorage.setItem(ordersKey(user.email),JSON.stringify(next));return next; });
     void refreshStock(); return order;
   }, [user?.email, refreshStock]);
-  const value: CartState = { ids,items,subtotal,lastOrder,orders,catalog,inventory,stockStatus,payment,refreshStock,resolveProduct,add,confirmOrder,
+  const value: CartState = { ids,items,subtotal,lastOrder,orders,catalog,inventory,locales,stockStatus,payment,refreshStock,resolveProduct,add,confirmOrder,
     removeOne:(id) => setIds((c) => { const i=c.lastIndexOf(id);return i<0?c:c.filter((_,idx)=>idx!==i); }),
     removeAll:(id)=>setIds((c)=>c.filter((i)=>i!==id)),clear:()=>setIds([]),viewOrder:setLastOrder,
     setMembership:()=>toast.info("Las membresías son una propuesta académica y todavía no están habilitadas para cobro.") };

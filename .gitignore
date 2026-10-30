@@ -49,3 +49,7 @@ __pycache__/
 *.vmdk
 *.vmem
 *.vmss
+
+# Private report exports and local SQL comparison snapshots
+prototipos/dashboard-reportes/datos/dataset.js
+prototipos/dashboard-reportes/pruebas/referencias.json

@@ -8,17 +8,16 @@ Proyecto universitario de alcance **Perú**: tienda web conectada a Dolibarr par
 
 Repositorio del equipo: [Diego3024/Proyecto-Starbucks](https://github.com/Diego3024/Proyecto-Starbucks), rama `main`. El repositorio es privado: cada integrante necesita acceso propio concedido por su propietario; no compartir cuentas ni claves SSH.
 
-**Hay dos estados distintos al redactar esta entrega:**
+**Estado de la entrega actual:** se publica el código del dashboard aprobado v1.2.0 con 23 reportes, los cambios de locales de la tienda, sus scripts y este contexto. Los datos y secretos de la laptop no se publican.
 
-| Componente | Instalación principal del responsable | Código publicado antes de esta entrega documental |
+| Componente | Instalación principal | Réplica del equipo |
 |---|---|---|
-| Reportes | Dashboard aprobado v1.2.0, 23 reportes, instalado y revisado dentro de Dolibarr | Base `3ba3686`: seis dashboards con 18 descriptivos, Pareto y ABC |
-| Organización | Alta dirección, Operaciones, Sistemas y soporte TI; pestañas Anticipar y Cómo leer | Organización anterior de seis dashboards |
-| Datos nacionales | Cohorte original y extensión académica 2025–2026 EXT2526 | SQL adaptado de la cohorte original disponible |
-| Integración web analítica | Reportes 21–23 con fuentes simuladas y consulta de operación existente | El código nuevo del dashboard y la extensión aún no se han publicado |
-| Selector de local en tienda | Cambios locales conservados; instalación y validación completa pendientes de confirmar | No incluido en esta entrega documental |
+| Reportes | 23 reportes y cinco pestañas | Código incluido; instalar módulo y estructura web según la guía de actualización |
+| Datos | Cohorte original + extensiones EXT2526 y EXT2526P presentes en el respaldo actual | La cohorte original es portable; generadores de extensiones requieren adaptar IDs y probar su migración |
+| Tienda | Catálogo, carrito, Barista y checkout con selector de local | Usar claves y almacén propios; producción de pagos deshabilitada |
+| Tablas operativas | Existen en la laptop | Son opcionales para el dashboard; una instalación solo de reportes muestra operación real no disponible |
 
-**Este push publica este contexto y su enlace en README, no los cambios de código pendientes.** Clonar ahora no reproduce todavía el dashboard de 23 reportes ni el historial ampliado. Las instrucciones siguientes permiten instalar la base publicada de 20 reportes y preparar el entorno. Para replicar la versión de 23, falta publicar y validar su código y una migración/fixture portable, sin secretos y con IDs resueltos en la instalación destino. No completar esa diferencia copiando la base privada del responsable.
+Para instalar la versión nueva, leer [ACTUALIZACION_REPORTES_23.md](docs/equipo/ACTUALIZACION_REPORTES_23.md). La primera carga de la cohorte aporta 2.160 ventas; **clonar código no copia las extensiones ni reproduce todas las cifras de la laptop**. No resolver esa diferencia compartiendo la base privada. Los datasets exportados de la operación quedan fuera de Git.
 
 El documento Word `Plan_reportes_Dolibarr_equipo.docx` recoge una propuesta anterior: donde dice que el rediseño y los tres nuevos siguen pendientes, está superado por la implementación local aprobada. Esto no implica que ese código ya esté en GitHub. El Word de instalación también precede a esa integración.
 
@@ -87,7 +86,7 @@ Instalar el módulo de reportes desde el repositorio:
 sudo bash scripts/dev/copiar-reportes.sh /var/www/dolibarr/htdocs
 ```
 
-En Configuración → Módulos, activar **StarbucksDashboards** y conceder **Consultar dashboards Starbucks**. Continuar con la carga inicial de la sección 5. No usar los instaladores con rutas fijas de la laptop principal como instaladores generales de la VM.
+En Configuración → Módulos, activar **StarbucksDashboards** y conceder **Consultar dashboards Starbucks**. Continuar con la carga inicial de la sección 5 y luego con `docs/equipo/ACTUALIZACION_REPORTES_23.md` para crear la estructura web del dashboard nuevo. No usar los instaladores con rutas fijas de la laptop principal como instaladores generales de la VM.
 
 ## 4. Opción B: Windows nativo
 
@@ -105,7 +104,7 @@ py -3 scripts/dev/package-reportes.py
 
 5. Cargar `artifacts/module_starbuckskpi-equipo.zip` desde **Configuración → Módulos → Instalar módulo externo**. Si esa instalación no admite carga de módulos, extraer solo la carpeta `starbuckskpi` en `htdocs\custom\starbuckskpi` del núcleo elegido; respaldar cualquier módulo previo. Evitar duplicar el directorio (`starbuckskpi\starbuckskpi`). Activar StarbucksDashboards y su permiso de consulta.
 6. Importar y verificar la cohorte en MariaDB siguiendo la sección 5. No pegar SQL directamente en PowerShell ni ejecutar los scripts Bash/systemctl de Linux en Windows.
-7. Abrir la URL local configurada. Con un alias `/dolibarr`, la base publicada abre `http://localhost/dolibarr/custom/starbuckskpi/index.php?dashboard=1`.
+7. Abrir la URL local configurada. Con un alias `/dolibarr`, el dashboard actual abre `http://localhost/dolibarr/custom/starbuckskpi/reportes.php?area=direccion`. Crear antes la estructura web como indica la guía de actualización.
 
 Los nombres y ubicaciones de servicios Windows dependen del instalador. Usar su panel o `services.msc`, identificar Apache y MariaDB de esta instalación y detener esos servicios al terminar. No copiar nombres de servicio de Linux ni detener otros servidores del equipo por coincidencia de nombre.
 
@@ -160,9 +159,9 @@ El SQL adaptado carga **2.160 pedidos/facturas, 120 clientes y seis sedes fictic
 
 La VM nueva no reproduce los 51 productos vendibles ni los 62 productos totales observados en la laptop principal. La cohorte aporta ocho SKU internos no vendibles, además de lo que exista en la base local. No crear productos artificiales para forzar esos conteos.
 
-## 6. Verificación de la base publicada
+## 6. Verificación de la instalación
 
-La versión de referencia `3ba3686` ofrece seis dashboards, 18 descriptivos, Pareto y ABC. Probar todas las sedes y una sede, período con datos y vacío, tablas, gráficos y CSV. El verificador portable es `scripts/dev/comprobar-reportes.php`; requiere `SB_DB_HOST`, `SB_DB_USER`, `SB_DB_NAME` y `MYSQL_PWD` en el proceso. No imprimir ni guardar la contraseña en comandos o archivos compartidos. En Ubuntu, el ejemplo con `read -s` está en la guía; eliminar las variables al terminar.
+La versión histórica `3ba3686` ofrecía seis dashboards y 20 reportes; la entrega actual incluye cinco pestañas y 23 reportes. En una base nueva sin fixture web, los tres de integración muestran ausencia de registros; no inventar datos para llenarlos. Probar todas las sedes y una sede, período con datos y vacío, tablas, gráficos y CSV. El verificador portable es `scripts/dev/comprobar-reportes.php`; requiere `SB_DB_HOST`, `SB_DB_USER`, `SB_DB_NAME` y `MYSQL_PWD` en el proceso. No imprimir ni guardar la contraseña en comandos o archivos compartidos. En Ubuntu, el ejemplo con `read -s` está en la guía; eliminar las variables al terminar.
 
 No aplicar a otra instalación los conteos fijos de los verificadores históricos de ABC/Pareto de la laptop. En una base nueva, el criterio es que el catálogo consultado y los grupos calculados coincidan con sus propios datos.
 
@@ -210,8 +209,8 @@ Iniciar con `npm run dev` y abrir el origen/puerto indicado por Vite. Consultar 
 - Piloto `SBDEMO261022`: 240 compras sintéticas, 30 clientes, 489 líneas, 706 unidades, S/ 14.385,06. Pagos simulados; carga ya realizada en la instalación principal.
 - Nacional `SBPEDEMO261023`: 2.160 ventas, 120 clientes, seis sedes (Lima, Arequipa, Cusco, Trujillo, Chiclayo, Piura), auxiliares y 38 vistas SQL. Corte 23/10/2026. Facturas sin pago; 18 reportes apoyados en datos nativos/auxiliares.
 - EXT2526 local: 10.206 ventas académicas adicionales entre 2025 y 2026, incluidas 1.262 web; 210 clientes nuevos; compras, mermas, quiebres, capacidad y monitoreo ampliados. Web simulada en `sbpe_web_pedido`, `sbpe_web_intento` y `sbpe_web_incidencia`, separada de las tablas que lee el conciliador de producción. Se conservaron invariantes de stock, pagos y cohortes previas según las comprobaciones registradas.
-- El generador de EXT2526 de la copia local utiliza IDs concretos de productos, proveedores y almacenes de la laptop. **No es todavía una carga portable para compañeros**. Requiere adaptar resolución de IDs, dependencias y verificaciones antes de generar SQL para otra base.
-- Hay trabajo posterior de locales/departamentos y prospectos web conservado localmente. No se certificó su carga final ni validación en el último guardado. No darlo por terminado.
+- El generador de EXT2526 publicado utiliza IDs concretos de productos, proveedores y almacenes de la laptop. **No es todavía una carga portable para compañeros**. Requiere adaptar resolución de IDs, dependencias y verificaciones antes de generar SQL para otra base.
+- El respaldo actual contiene locales/departamentos, registros de prospectos y la marca EXT2526P. Se publica su código, pero no se ha validado su portabilidad ni una compra real completa con selector de local. No repetir la carga.
 
 ### Dashboard aprobado de 23 reportes, instalado localmente
 
@@ -244,9 +243,9 @@ La continuidad previa registra 32/32 comprobaciones de cálculos frente a PHP/SQ
 
 ## 9. Qué sigue pendiente y cómo colaborar
 
-1. Publicar/revisar el código local aprobado del dashboard y preparar una migración portable de la extensión. Mantener esta tarea separada de subir un documento de contexto.
+1. Preparar y validar una migración portable de las extensiones para las máquinas del equipo. El código del dashboard se incluye en esta entrega; los datos privados no.
 2. Acordar los ajustes finales de los reportes ya aprobados; no reiniciar el rediseño desde el Word antiguo.
-3. Revisar instalación y pruebas de selector de local y prospectos web. No ejecutar generadores de la laptop en otra base sin adaptar sus IDs.
+3. Validar selector de local y prospectos web en una réplica independiente, y su recorrido completo sin cobros. No ejecutar generadores de la laptop en otra base sin adaptar sus IDs.
 4. Actualizar guía, Word, informe, capturas y videos a la versión que se entregue realmente.
 5. Verificar una instalación completa del equipo y registrar versiones. Probar filtros, período vacío, denominadores cero y concordancia SQL/gráfico/tabla/CSV.
 6. En la operación principal: confirmar guardado del webhook MP y notificación firmada; verificar entrega SMTP con autorización. No certificar esas funciones solo por ver catálogo conectado. Las compras reales requieren autorización del responsable y del pagador.

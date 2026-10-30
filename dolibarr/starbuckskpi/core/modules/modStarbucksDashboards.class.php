@@ -15,8 +15,8 @@ class modStarbucksDashboards extends DolibarrModules
         $this->family = 'other';
         $this->module_position = '95';
         $this->name = 'StarbucksDashboards';
-        $this->description = 'Seis dashboards académicos con indicadores consultados en Dolibarr';
-        $this->version = '1.1.0';
+        $this->description = 'Dashboard académico de 23 reportes por área (descriptivos, integración web y predictivos), con indicadores consultados en Dolibarr';
+        $this->version = '1.2.0';
         $this->const_name = 'MAIN_MODULE_STARBUCKSDASHBOARDS';
         $this->picto = 'chart-bar';
         $this->dirs = array();
@@ -39,27 +39,27 @@ class modStarbucksDashboards extends DolibarrModules
             'fk_menu' => '0', 'type' => 'top', 'titre' => 'Reportes Starbucks',
             'prefix' => img_picto('', $this->picto, 'class="pictofixedwidth"'),
             'mainmenu' => 'starbuckskpi', 'leftmenu' => '',
-            'url' => '/starbuckskpi/index.php?dashboard=1', 'position' => 1000,
+            'url' => '/starbuckskpi/reportes.php?area=direccion', 'position' => 1000,
             'enabled' => 'isModEnabled("starbucksdashboards")',
             'perms' => '$user->hasRight("starbucksdashboards", "read")',
             'user' => 0
         );
 
-        $labels = array(
-            1 => 'Inventario y abastecimiento',
-            2 => 'Ventas y rentabilidad',
-            3 => 'Servicio y capacidad',
-            4 => 'Clientes y experiencia',
-            5 => 'Personal y tecnología',
-            6 => 'Gerencia'
+        $areas = array(
+            'dir' => array('direccion', 'Alta dirección'),
+            'ope' => array('operaciones', 'Operaciones'),
+            'ti' => array('ti', 'Sistemas y soporte TI'),
+            'pred' => array('predictivo', 'Anticipar (predictivo)'),
+            'guia' => array('guia', 'Cómo leer los reportes')
         );
-        foreach ($labels as $number => $label) {
+        $position = 1000;
+        foreach ($areas as $key => $area) {
             $this->menu[] = array(
                 'fk_menu' => 'fk_mainmenu=starbuckskpi', 'type' => 'left',
-                'titre' => $label, 'mainmenu' => 'starbuckskpi',
-                'leftmenu' => 'starbuckskpi'.$number,
-                'url' => '/starbuckskpi/index.php?dashboard='.$number,
-                'position' => 1000 + $number,
+                'titre' => $area[1], 'mainmenu' => 'starbuckskpi',
+                'leftmenu' => 'starbuckskpi_'.$key,
+                'url' => '/starbuckskpi/reportes.php?area='.$area[0],
+                'position' => ++$position,
                 'enabled' => 'isModEnabled("starbucksdashboards")',
                 'perms' => '$user->hasRight("starbucksdashboards", "read")',
                 'user' => 0

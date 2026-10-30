@@ -8,6 +8,18 @@ function mp_web_schema($db): void {
         reservation_until BIGINT NOT NULL, UNIQUE KEY uk_demomp_web_request(entity,request_key)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
+/** Locales activos para elegir en la tienda (tabla opcional llx_demomp_local; sin ella la tienda funciona igual). */
+function mp_web_locales($db): array {
+    $r=$db->query('SELECT code,label FROM '.MAIN_DB_PREFIX.'demomp_local WHERE entity='.(int)$GLOBALS['conf']->entity.' AND active=1 ORDER BY position,label');
+    $out=[];if(!$r)return $out;
+    while($o=$db->fetch_object($r))$out[]=['code'=>$o->code,'label'=>$o->label];
+    return $out;
+}
+function mp_web_local_label($db,?string $code,bool $soloActivos=true): ?string {
+    if(!$code)return null;
+    $r=$db->query('SELECT label FROM '.MAIN_DB_PREFIX.'demomp_local WHERE entity='.(int)$GLOBALS['conf']->entity.($soloActivos?' AND active=1':'')." AND code='".$db->escape($code)."'");
+    $o=$r?$db->fetch_object($r):null;return $o?(string)$o->label:null;
+}
 function mp_web_cart($db, int $id) {
     $r=$db->query('SELECT * FROM '.MAIN_DB_PREFIX.'demomp_web_cart WHERE sale_id='.$id.' AND entity='.(int)$GLOBALS['conf']->entity);
     return $r ? $db->fetch_object($r) : null;
@@ -70,5 +82,11 @@ function mp_web_normalize(array $body): array {
         $items[$row['ref']]=$row['quantity'];
     }
     ksort($items);
-    return ['key'=>$key,'name'=>$name,'email'=>$email,'items'=>$items];
+    $data=['key'=>$key,'name'=>$name,'email'=>$email,'items'=>$items];
+    // Local de atención: opcional, para no romper clientes que aún no lo envían (y para que su hash de idempotencia no cambie).
+    if(($body['local']??'')!=='') {
+        if(!is_string($body['local'])||!preg_match('/^[A-Z]{2}-[A-Z]{2,5}$/',$body['local']))throw new InvalidArgumentException('Elija un local válido.');
+        $data['local']=$body['local'];
+    }
+    return $data;
 }

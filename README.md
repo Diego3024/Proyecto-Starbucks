@@ -2,7 +2,7 @@
 
 ## Equipo en Windows o máquina virtual Linux
 
-Empezar por [agente.md: contexto actualizado e instalación para el equipo](agente.md). Distingue el dashboard de 23 reportes ya instalado en la laptop principal de la base de 20 reportes disponible en GitHub, e incluye Windows nativo y Ubuntu en una VM. Esta entrega publica documentación; los cambios locales del dashboard siguen pendientes de publicación.
+Empezar por [agente.md: contexto e instalación del equipo](agente.md) y la [actualización al dashboard de 23 reportes](docs/equipo/ACTUALIZACION_REPORTES_23.md). El código incluye tres áreas, Anticipar y Cómo leer, más el selector de local en checkout. Los generadores de datos 2025–2026 requieren adaptar los IDs a cada instalación; no se comparte la base privada. El Word de planificación y parte de la guía anterior describen la versión histórica de 20 reportes.
 
 Para instalar una copia local de pruebas y colaborar en reportes, comenzar por [la guía Windows con VM Ubuntu](docs/equipo/GUIA_WINDOWS_VM.md), descargar [la guía en Word](docs/equipo/Guia_equipo_Windows_VM_Linux.docx) y revisar [el acuerdo histórico de rediseño](docs/equipo/REDISENO_REPORTES.md). No hace falta habilitar pagos, correo, túneles ni Gemini para trabajar en reportes. El repositorio incluye los módulos y SQL académicos, no el núcleo Dolibarr ni la base privada.
 
@@ -113,7 +113,7 @@ La cuenta propietaria del proyecto debe publicar el commit en `main`. Antes de c
 
 ## Catálogo y analítica para el equipo
 
-El [estado del catálogo y de los reportes](docs/estado-catalogo-reportes.md) documenta las cifras verificadas, sus límites y cómo volver a consultarlas. El código del módulo de seis dashboards está en `dolibarr/starbuckskpi/`. `python3 scripts/audit-monthly-reports.py --year 2026` consulta las estadísticas nativas sin crear compras ni pagos. La carga posterior de 240 ventas SIM y el nuevo historial mensual están documentados en [carga-academica-ventas.md](docs/carga-academica-ventas.md).
+El [estado del catálogo y de los reportes](docs/estado-catalogo-reportes.md) documenta las cifras verificadas, sus límites y cómo volver a consultarlas. El código del dashboard actual de 23 reportes está en `dolibarr/starbuckskpi/`. `python3 scripts/audit-monthly-reports.py --year 2026` consulta las estadísticas nativas sin crear compras ni pagos. La carga posterior de 240 ventas SIM y el nuevo historial mensual están documentados en [carga-academica-ventas.md](docs/carga-academica-ventas.md).
 
 Al reiniciar la tienda o el proxy para actualizar código, los túneles conservan su proceso y dirección. Las dependencias de arranque usan `Wants` y `After`; `scripts/project.sh stop` sigue deteniendo todos los servicios. Mientras un origen se reinicia, el túnel puede responder desconectado. Un reinicio del propio túnel aún puede cambiar su dominio y exige actualizar Vercel.
 
