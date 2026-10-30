@@ -31,7 +31,7 @@ $db->sales=array($base,array_merge($base,array('rowid'=>2,'status'=>'pending','p
     array_merge($base,array('rowid'=>4,'provider_id'=>'provider-4','assigned_amount'=>'1.00','mail_status'=>'failed','mail_error'=>'private smtp response')));
 $db->events=array(array('rowid'=>1,'event_key'=>'long-event-key','provider_id'=>'provider-1','datec'=>'2026-07-01 12:00:00','status'=>'done','next_try'=>null,'error_message'=>null),
     array('rowid'=>2,'event_key'=>'ambiguous-event','provider_id'=>'duplicate','datec'=>'2026-07-01 12:00:00','status'=>'retry','next_try'=>'2026-07-02 12:00:00','error_message'=>null));
-$data=sb_portal_tecnica($db,3);
+$data=sb_portal_pasarela($db,3);
 expectPortal(count($data['payments'])===4,'All payment lifecycle records remain visible');
 expectPortal(count($data['audits'])===3,'Pending payments are excluded from integrity audits');
 expectPortal($data['audits'][0]['status']==='ok','Exact assigned payment reconciles');
@@ -67,3 +67,47 @@ expectPortal($collections[0]['paymentCount']===1&&$collections[0]['invoiceCount'
 expectPortal($collections[0]['differenceCents']===null&&$collections[0]['status']==='unreconciled','Payments never invent a cash closure');
 expectPortal($collections[1]['warehouse']==='0','Unattributed payment remains unattributed');
 echo "PASS collections adapter fixtures\n";
+require_once __DIR__.'/../../dolibarr/starbuckskpi/lib/portal-tecnica.php';
+expectPortal(sb_ti_academic('SBJAN2026V1')&&!sb_ti_academic('SBPAYPROD'),'Only known academic cohort markers imply academic data');
+$invoice=array('total_ttc'=>'118.00','total_ht'=>'100.00','total_tva'=>'18.00','assigned'=>'0','line_gross'=>'118.00','line_net'=>'100.00','line_tax'=>'18.00','line_count'=>2,'paye'=>0);
+expectPortal(sb_ti_invoice_state($invoice)==='pending_balance','Unpaid invoice is a commercial balance rather than a technical error');
+expectPortal(sb_ti_invoice_state(array_merge($invoice,array('assigned'=>'59')))==='pending_balance','Partial payment remains a legitimate pending balance');
+expectPortal(sb_ti_invoice_state(array_merge($invoice,array('assigned'=>'118','paye'=>1)))==='ok','Paid native invoice reconciles');
+expectPortal(sb_ti_invoice_state(array_merge($invoice,array('paye'=>1)))==='missing_payment','Paid flag without assigned payment is detected');
+expectPortal(sb_ti_invoice_state(array_merge($invoice,array('line_net'=>'99'))) ==='amount_mismatch','Native header and line mismatch is detected');
+expectPortal(sb_ti_invoice_state(array_merge($invoice,array('assigned'=>'118'))) ==='status_mismatch','Full collection and unpaid flag require review');
+class NativeTechnicalFixtureDb extends PortalFixtureDb {
+    public $gatewayEnabled=false;
+    public function query($sql){
+        expectPortal(preg_match('/^SELECT\b/',trim($sql))===1,'Native technical adapter uses SELECT only');$this->queries[]=$sql;
+        if(strpos($sql,'information_schema.tables')!==false)return new PortalFixtureRows(array(array('TABLE_NAME'=>'exists')));
+        if(strpos($sql,'FROM llx_demomercadopago_sale s')!==false)return new PortalFixtureRows($this->gatewayEnabled?array(array_merge($GLOBALS['base'],array('invoice_ref'=>'F1'))):array());
+        if(strpos($sql,'FROM llx_demomp_webhook_inbox')!==false)return new PortalFixtureRows(array());
+        if(strpos($sql,'SELECT cp.rowid,cp.ref')!==false){
+            expectPortal(strpos($sql,'WHERE cp.entity=3')!==false&&strpos($sql,'f.entity=3')!==false,'Native payment and allocation entity are bounded');
+            return new PortalFixtureRows(array(array('rowid'=>1,'ref'=>'PAY1','datep'=>'2026-01-01 10:00:00','amount'=>'118','method_name'=>'Efectivo','assigned'=>'118','invoice_count'=>2,'invoice_refs'=>'F1, F2','academic'=>1)));
+        }
+        if(strpos($sql,'SELECT f.rowid,f.ref,f.datef')!==false){
+            expectPortal(strpos($sql,'WHERE f.entity=3')!==false,'Native audit isolates entity');
+            return new PortalFixtureRows(array(array_merge($GLOBALS['invoice'],array('rowid'=>1,'ref'=>'F1','datef'=>'2026-01-01','import_key'=>'SBJAN2026V1','payment_refs'=>null,'order_refs'=>'CO1'))));
+        }
+        if(strpos($sql,'SELECT t.rowid,t.ref,t.subject')!==false){
+            expectPortal(strpos($sql,'WHERE t.entity=3')!==false&&strpos($sql,'t.message')===false&&strpos($sql,'t.note_private')===false,'Tickets isolate entity and do not disclose private text');
+            return new PortalFixtureRows(array(array('rowid'=>1,'ref'=>'TK1','subject'=>'Consulta <script>','fk_statut'=>8,'datec'=>'2026-01-01 10:00:00','date_close'=>'2026-01-01 12:00:00','severity_code'=>'HIGH','type_code'=>'ISSUE','import_key'=>'SBJAN2026V1','site'=>'Lima','assigned_to'=>'tecnico')));
+        }
+        if(strpos($sql,'SELECT COUNT(*) n')===0)return new PortalFixtureRows(array(array('n'=>0)));
+        throw new RuntimeException('Unexpected native technical fixture query');
+    }
+}
+$native=sb_portal_ti_native(new NativeTechnicalFixtureDb(),3);
+expectPortal(count($native['payments'])===1&&$native['payments'][0]['amountCents']===11800,'Native multi-invoice payment is represented once');
+expectPortal($native['payments'][0]['environment']==='academic'&&$native['payments'][0]['gateway']==='dolibarr','Academic native payment is not presented as a production gateway payment');
+expectPortal($native['audits'][0]['status']==='pending_balance','Native unpaid invoice remains visible without an invented error');
+expectPortal($native['tickets'][0]['resolutionHours']===2&&$native['tickets'][0]['status']==='closed','Ticket resolution uses recorded dates');
+expectPortal(count($native['health'])===4,'Current data health controls are available without a gateway');
+$combined=sb_portal_tecnica(new NativeTechnicalFixtureDb(),3);
+expectPortal(count($combined['payments'])===1&&$combined['payments'][0]['gateway']==='dolibarr','No gateway activity never hides native payments');
+$linkedDb=new NativeTechnicalFixtureDb();$linkedDb->gatewayEnabled=true;$combined=sb_portal_tecnica($linkedDb,3);
+expectPortal(count($combined['payments'])===1&&$combined['payments'][0]['gateway']==='mercadopago','Linked gateway and native payment are not counted twice');
+expectPortal(count($combined['audits'])===1,'Linked invoice audit is not duplicated across sources');
+echo "PASS native technical fixtures\n";

@@ -5,7 +5,7 @@
   SB.reportCriteria = 'Datos académicos de Dolibarr; lectura sin modificar registros. ' + ({
     direccion: 'Facturas normales válidas; importes netos PEN. Margen bruto con costo histórico, sin utilidad neta. Mes parcial frente al mes anterior completo.',
     operaciones: 'Facturado no equivale a cobrado. Stock y lotes actuales al ' + B.meta.today + '. Kárdex reconstruido; pedidos abiertos actuales. Caja/inventario sin registros no equivalen a conciliación correcta.',
-    ti: 'Mercado Pago: registros existentes, sin cobrar ni enviar correos. Envío registrado no confirma entrega. No cubre pagos parciales, anticipos ni notas de crédito.'
+    ti: 'Registros nativos de Dolibarr y pasarela separados por origen. Tickets por fecha de creación y estado actual. Consistencia de facturas normales; saldo pendiente no equivale a fallo técnico. Calidad de datos al momento de consulta. Sin cobros ni envíos.'
   })[B.area];
   if (B.area === 'operaciones' && B.page === 'ledger') SB.reportCriteria += ' Formato de consulta 12.1/13.1 por producto y almacén. Promedio ponderado móvil; costos faltantes sin medición. Referencias internas y códigos de operación referenciales. No es un PLE validado.';
   if (B.area === 'operaciones' && B.page === 'cash') SB.reportCriteria += ' Cobros asignados a facturas normales válidas, según fecha del pago. No cubre anticipos sin asignar ni notas de crédito. Sin cierres no se calcula diferencia de caja.';
@@ -25,7 +25,7 @@
   };
   SB.periodDays = function (period) {
     const days = new Date(Date.UTC(+period.slice(0, 4), +period.slice(5, 7), 0)).getUTCDate();
-    return period === B.meta.cutoff.slice(0, 7) ? Math.min(days, +B.meta.cutoff.slice(8, 10)) : days;
+    return B.area !== 'ti' && period === B.meta.cutoff.slice(0, 7) ? Math.min(days, +B.meta.cutoff.slice(8, 10)) : days;
   };
   config.cutoff = B.meta.cutoff;
   config.defaultPeriod = B.meta.cutoff.slice(0, 7);
@@ -43,9 +43,11 @@
     sales.statuses = [{ id: 'paid', name: 'Pagada' }, { id: 'unpaid', name: 'Pendiente de pago' }];
   }
   if (B.area === 'ti') {
-    config.periods = B.meta.periods;
-    config.environments = [{ id: 'all', name: 'Todos los entornos' }, { id: 'production', name: 'Producción' }, { id: 'test', name: 'Pruebas' }, { id: 'unknown', name: 'Sin clasificar' }];
-    config.pages[0].description = 'Operaciones de Mercado Pago registradas en Dolibarr; esta vista no realiza cobros.';
+    config.periods = Array.from(new Set(B.meta.periods.concat(B.payload.periods || []))).sort();
+    config.environments = [{ id: 'all', name: 'Todos los entornos' }, { id: 'academic', name: 'Académico' }, { id: 'production', name: 'Producción' }, { id: 'test', name: 'Pruebas' }, { id: 'unknown', name: 'Sin clasificar' }];
+    const availability = B.payload.availability || {};
+    config.pages = config.pages.filter(p => p.id === B.page || (p.id !== 'notifications' || availability.notifications) && (p.id !== 'email' || availability.emails));
+    config.defaultPeriod = (B.payload.latestPeriods || {})[B.page] || config.defaultPeriod;
   }
   const current = new URL(location.href);
   current.searchParams.set('area', B.area); current.searchParams.set('reporte', B.page);

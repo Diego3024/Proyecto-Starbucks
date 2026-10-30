@@ -19,7 +19,7 @@
   };
   h.environment = function (value) {
     var label =
-      value === "test"
+      value === "academic" ? "Académico" : value === "test"
         ? "Pruebas"
         : value === "unknown"
           ? "Sin clasificar"
@@ -33,9 +33,9 @@
     );
   };
   h.status = function (status, label) {
-    var color = ["paid", "processed", "sent", "ok"].includes(status)
+    var color = ["paid", "processed", "sent", "ok", "closed"].includes(status)
       ? "badge-green"
-      : ["pending", "retry", "missing_payment", "amount_mismatch"].includes(
+      : ["pending", "retry", "missing_payment", "amount_mismatch", "pending_balance", "open", "review"].includes(
             status,
           )
         ? "badge-gold"

@@ -224,7 +224,7 @@ function sb_portal_order_row(&$data,$r,$products,$warehouseNames,$kind)
         'ordered'=>(float)$r['qty'],'received'=>(float)$r['received'],'pending'=>$pending,'unitCostCents'=>sb_portal_cents($r['subprice']),'pendingCents'=>sb_portal_cents($pending*(float)$r['subprice']),
         'created'=>substr($r['date_creation'],0,10),'due'=>$r['date_livraison'] ? substr($r['date_livraison'],0,10) : null,'workflow'=>$kind==='client' ? 'Pedido pendiente' : 'Compra pendiente');
 }
-function sb_portal_tecnica($db,$entity)
+function sb_portal_pasarela($db,$entity)
 {
     $p=MAIN_DB_PREFIX;$data=array('payments'=>array(),'notifications'=>array(),'emails'=>array(),'audits'=>array(),'providers'=>array('mercadopago'));
     if(!sb_portal_table($db,$p.'demomercadopago_sale'))return $data;
@@ -240,7 +240,7 @@ function sb_portal_tecnica($db,$entity)
             'paidAt'=>$r['date_paid'] ? str_replace(' ','T',$r['date_paid']).'-05:00' : null,'environment'=>$env,'environmentName'=>$env==='production' ? 'Producción' : ($env==='test' ? 'Pruebas' : 'Sin clasificar'),
             'gateway'=>'mercadopago','gatewayName'=>'Mercado Pago','status'=>$status,'statusLabel'=>$r['status']==='sync_failed' ? 'Error de sincronización' : array('paid'=>'Pagada','pending'=>'Pendiente','failed'=>'Sin pago aprobado')[$status],
             'amountCents'=>(int)$r['amount_cents'],'providerId'=>$r['provider_id'],'providerStatus'=>$r['provider_status'],'orderId'=>$r['order_ref'],
-            'chargeId'=>$r['charge_id'],'invoiceId'=>$r['invoice_ref'],'paymentId'=>$r['fk_paiement'] ? 'Pago #'.$r['fk_paiement'] : null,
+            'chargeId'=>$r['charge_id'],'invoiceId'=>$r['invoice_ref'],'paymentId'=>$r['fk_paiement'] ? 'Pago #'.$r['fk_paiement'] : null,'nativePaymentId'=>$r['fk_paiement']?(int)$r['fk_paiement']:null,
             'error'=>$r['error_message'] ? 'Incidencia registrada; revisar en Dolibarr.' : '');
         $data['payments'][]=$row;
         if($r['provider_id'])$byProvider[$r['provider_id']][]=$row;
@@ -282,7 +282,7 @@ function sb_portal_dataset($db,$entity,$area)
         'cutoff'=>$max,'source'=>'Dolibarr · datos académicos','currency'=>'PEN','entity'=>$entity);
     if($area==='direccion')$payload=array('products'=>array_values($catalog['products']),'sales'=>$sales,'customers'=>$saleData['customers'],'categories'=>$catalog['categories']);
     elseif($area==='operaciones')$payload=sb_portal_operaciones($db,$entity,$catalog,$sales,$today);
-    elseif($area==='ti')$payload=sb_portal_tecnica($db,$entity);
+    elseif($area==='ti'){require_once __DIR__.'/portal-tecnica.php';$payload=sb_portal_tecnica($db,$entity);}
     else throw new InvalidArgumentException('Área inválida.');
     return array('meta'=>$meta,'payload'=>$payload);
 }

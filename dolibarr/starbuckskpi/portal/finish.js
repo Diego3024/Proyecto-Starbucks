@@ -2,7 +2,7 @@
   'use strict';
   const B = window.SB_BOOTSTRAP;
   const names = { direccion: 'Alta dirección', operaciones: 'Área operativa', ti: 'Área técnica' };
-  const first = { direccion: 'overview', operaciones: 'sales', ti: 'payments' };
+  const first = { direccion: 'overview', operaciones: 'sales', ti: 'tickets' };
   const side = document.querySelector('.sidebar');
   const group = document.createElement('div'); group.className = 'portal-area-switch';
   const label = document.createElement('label'); label.textContent = 'Área de reportes';
@@ -21,7 +21,7 @@
   const notes = {
     direccion: ' Importes netos en PEN. Se incluyen facturas normales válidas, pagadas o pendientes. El margen usa el costo histórico de cada línea; no es utilidad neta. Meses parciales se comparan con el mes anterior completo.',
     operaciones: ' Facturado no equivale a cobrado. Stock y lotes corresponden al saldo actual consultado el ' + B.meta.today + '; no son saldos históricos. Los pedidos pendientes se calculan con expediciones/recepciones registradas.',
-    ti: ' Lectura de registros existentes, sin cobrar, reenviar correos ni reintentar eventos. Los correos se muestran enmascarados. Culqi no está instalado en esta VM.'
+    ti: ' Incidencias, pagos y facturas consultados en el ERP. Los datos académicos no representan cobros reales. Las integraciones sin registros se explican en Calidad de datos; no se inventan eventos ni correos.'
   };
   note.textContent = common + notes[B.area];
   if (B.area === 'operaciones' && B.page === 'cash') note.textContent += B.payload.cashRecords ? ' Existen cierres en el ERP, pero falta configurar y validar la relación POS–almacén y la semántica del arqueo. Sus importes no se presentan hasta completar esa validación.' : ' No hay cierres de caja registrados en esta instalación.';

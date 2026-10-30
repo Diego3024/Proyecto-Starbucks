@@ -7,14 +7,14 @@
     ui.setExport(function () {
       return {
         kpis: [
-          ["Operaciones", h.number(s.total)],
-          ["Pagadas", h.number(s.paid)],
+          ["Registros de pago", h.number(s.total)],
+          ["Registrados / confirmados", h.number(s.paid)],
           ["Pendientes", h.number(s.pending)],
           ["Con error", h.number(s.errors)],
         ],
         headers: [
-          "Venta",
-          "Pasarela",
+          "Registro",
+          "Origen",
           "Entorno",
           "Importe",
           "Estado",
@@ -41,7 +41,7 @@
     var kpis =
       '<section class="kpi-grid">' +
       ui.kpi(
-        "Operaciones",
+        "Registros de pago",
         h.number(s.total),
         "credit-card",
         h.change(s.total, c.prior.total),
@@ -49,11 +49,11 @@
         true,
       ) +
       ui.kpi(
-        "Pagadas",
+        "Registrados / confirmados",
         h.number(s.paid),
         "circle-check",
         null,
-        "operaciones confirmadas",
+        "según su fuente, sin verificación bancaria",
       ) +
       ui.kpi(
         "Pendientes",
@@ -73,25 +73,25 @@
     var chart =
       '<section class="card">' +
       ui.cardHeader(
-        "Operaciones por pasarela",
+        "Registros por origen",
         "Distribución de los estados registrados",
       ) +
       '<div class="card-body">' +
       (s.total
-        ? '<div class="chart-frame"><canvas id="gateway-chart" role="img" aria-label="Operaciones por Mercado Pago y Culqi, separadas por estado."></canvas></div><div class="chart-legend"><span class="legend-key"><span class="legend-dot" style="background:#006241"></span>Pagadas</span><span class="legend-key"><span class="legend-dot" style="background:#d2ac63"></span>Pendientes</span><span class="legend-key"><span class="legend-dot" style="background:#cc756e"></span>Con error</span></div>'
+        ? '<div class="chart-frame"><canvas id="gateway-chart" role="img" aria-label="Registros por origen y estado."></canvas></div><div class="chart-legend"><span class="legend-key"><span class="legend-dot" style="background:#006241"></span>Registrados / confirmados</span><span class="legend-key"><span class="legend-dot" style="background:#d2ac63"></span>Pendientes</span><span class="legend-key"><span class="legend-dot" style="background:#cc756e"></span>Con error</span></div>'
         : h.empty()) +
       "</div></section>";
     var amount =
       '<section class="metric-panel"><span class="metric-icon">' +
       h.icon("coins") +
-      '</span><h2>Importe de pagos confirmados</h2><strong class="big-number num">' +
+      '</span><h2>Importe registrado / confirmado</h2><strong class="big-number num">' +
       h.money(s.collected) +
       "</strong><p>" +
       h.number(s.paid) +
-      ' operaciones pagadas en la selección.</p><div class="metric-rate">' +
+      ' registros en la selección.</p><div class="metric-rate">' +
       h.icon("chart-no-axes-combined") +
       h.pct(h.rate(s.paid, s.total)) +
-      ' de operaciones pagadas</div><div class="compact-note">Registros de Dolibarr. El entorno distingue pruebas y producción; no se ejecutan cobros desde estos reportes.</div></section>';
+      ' registrados / confirmados</div><div class="compact-note">Un pago nativo es un registro del ERP; no acredita una transacción bancaria. Las operaciones de pasarela conservan su origen.</div></section>';
     var table = ui.table({
       id: "payments",
       title: "Detalle de operaciones",
@@ -110,20 +110,20 @@
       columns: [
         {
           key: "id",
-          label: "Venta",
+          label: "Registro",
           render: function (r) {
             return h.reference(r.id);
           },
         },
         {
           key: "gatewayName",
-          label: "Pasarela",
+          label: "Origen",
           render: function (r) {
             return (
               '<div class="gateway-label"><span class="gateway-symbol">' +
-              (r.gateway === "culqi" ? "CQ" : "MP") +
+              (r.gateway === "dolibarr" ? "DB" : "MP") +
               "</span><span>" +
-              r.gatewayName +
+              h.escape(r.gatewayName) +
               "</span></div>"
             );
           },
@@ -174,14 +174,17 @@
           "Detalle de la operación",
           r,
           [
-            ["Pasarela", r.gatewayName],
+            ["Origen", r.gatewayName],
             ["Entorno", r.environmentName],
             ["Importe", h.moneyFull(r.amountCents)],
             ["Estado del proveedor", r.providerStatus],
-            ["Referencia pasarela", r.providerId, true],
+            ["Referencia del registro", r.providerId, true],
             ["Pedido", r.orderId, true],
             ["Factura vinculada", r.invoiceId, true],
             ["Cobro vinculado", r.paymentId, true],
+            ["Medio registrado", r.methodName || "Según pasarela"],
+            ["Importe asignado a facturas", r.assignedCents == null ? "Según pasarela" : h.moneyFull(r.assignedCents)],
+            ["Diferencia sin asignar", r.unassignedCents == null ? "No evaluada" : h.moneyFull(r.unassignedCents)],
             ["Creada", h.timestamp(r.createdAt)],
             ["Pagada", h.timestamp(r.paidAt)],
             ["ID de operación", r.chargeId, true],
@@ -199,7 +202,7 @@
       table +
       '<div class="technical-alert info">' +
       h.icon("info") +
-      "<span>El entorno procede del registro de Mercado Pago. Culqi no está instalado en esta VM.</span></div>"
+      "<span>Dolibarr y Mercado Pago se distinguen por origen. Se omite el pago nativo cuando ya está representado por una operación de pasarela vinculada. No se inventan autorizaciones ni abonos bancarios.</span></div>"
     );
   }
   function after(c) {

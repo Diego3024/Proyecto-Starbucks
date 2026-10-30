@@ -101,3 +101,14 @@ test('Recorded receipts do not imply that the cash drawer reconciles', () => {
   ]);
   assert.equal(r.receipts,4200);assert.equal(r.cashReceipts,1200);assert.equal(r.hasReconciliation,false);assert.equal(r.difference,null);assert.equal(r.expected,null);
 });
+test('Technical native reports show support, classify pending balances and retain snapshot controls', () => {
+  const payload={payments:[],notifications:[],emails:[],audits:[{period:'2026-01',environment:'academic',status:'pending_balance',hasInvoice:true,hasPayment:false},{period:'2026-01',environment:'academic',status:'ok',hasInvoice:true,hasPayment:true}],
+    tickets:[{period:'2026-01',environment:'academic',status:'open',severity:'HIGH'},{period:'2026-01',environment:'academic',status:'closed',severity:'LOW',resolutionHours:4},{period:'2026-01',environment:'academic',status:'closed',severity:'NORMAL',resolutionHours:8}],
+    health:[{period:'snapshot',environment:'all',status:'review',affected:59}],providers:['dolibarr']};
+  const s=load('ti',['helpers.js','technical.js','data.js'],{payload});
+  const f={period:'2026-01',environment:'academic',status:'all',gateway:'all'};
+  let r=s.store.summary('tickets',s.store.query('tickets',f));assert.equal(r.total,3);assert.equal(r.open,1);assert.equal(r.critical,1);assert.equal(r.averageHours,6);
+  r=s.store.summary('consistency',s.store.query('consistency',f));assert.equal(r.consistent,2);assert.equal(r.issues,0);assert.equal(r.pendingBalance,1);
+  assert.equal(s.store.query('health',{...f,period:'2025-01',environment:'production'}).length,1);
+  assert.equal(s.store.query('tickets',{...f,status:'closed'}).length,2);
+});

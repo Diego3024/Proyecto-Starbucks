@@ -1,6 +1,16 @@
 # Portal de reportes para Dolibarr
 
-Versión **2.2.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
+Versión **2.3.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
+
+### Área técnica conectada con los módulos nativos
+
+La entrada de Área técnica abre Incidencias y soporte. Pagos y trazabilidad consulta los pagos nativos, mientras que Consistencia evalúa las facturas normales válidas contra sus líneas y pagos asignados. Calidad de datos revisa las existencias frente al kárdex, los saldos negativos, productos sin unidad y pagos con asignaciones diferentes. Todas son consultas SELECT de la entidad activa.
+
+Tickets muestra fecha de creación, estado actual, sede, responsable, severidad y resolución entre fechas registradas. No exporta mensajes, notas privadas ni direcciones de correo. El filtro mensual agrupa por creación; no reconstruye el estado que tenía el ticket en aquel mes. No se inventan SLA ni métricas de disponibilidad.
+
+Los pagos nativos se identifican como registros del ERP, no autorizaciones de una pasarela ni abonos bancarios. Se representan una vez por pago aunque se asignen a varias facturas; cuando una operación de Mercado Pago ya representa el pago vinculado, se omite su fila nativa duplicada. Las facturas con saldo pendiente o pagos parciales válidos se distinguen de diferencias de importes o un estado «pagada» sin cobro. Anticipos sin asignar y notas de crédito no forman parte de la conciliación de facturas normales.
+
+Notificaciones y correos de Mercado Pago sólo aparecen en la navegación si contienen registros (sus enlaces directos continúan disponibles). La pantalla de Calidad de datos informa las fuentes sin actividad. El período inicial depende de la última actividad de cada reporte, sin alterar una selección explícita del usuario. Los controles de calidad corresponden a la consulta actual y no muestran un filtro de mes que pudiera interpretarse como histórico. No acreditan respaldos, uptime, seguridad integral o salud física del servidor.
 
 ### Área operativa: calendario, cobros y kárdex
 
@@ -16,7 +26,7 @@ Referencia de diseño: [SUNAT, formatos 12.1 y 13.1, R.S. 234-2006](https://www.
 | --- | --- |
 | Alta dirección | Resumen ejecutivo, ventas, productos, rentabilidad, clientes y recurrencia |
 | Área operativa | Ventas facturadas del día, caja, stock/reposición, kárdex, inventario, pedidos/compras, lotes/vencimientos |
-| Área técnica | Pagos digitales, notificaciones, correos, consistencia |
+| Área técnica | Incidencias/soporte, pagos/trazabilidad, consistencia de documentos, calidad de datos; eventos/correos de pasarela cuando hay actividad |
 
 Los filtros recalculan indicadores, gráficos y tablas. El detalle permite búsqueda, orden, paginación y consulta individual. CSV/PDF respetan filtros y búsqueda; los indicadores representan la selección completa de filtros. Se puede imprimir con el estilo del reporte. Las bibliotecas y licencias están en `portal/vendor`; no se requieren CDN ni servicios externos.
 
@@ -39,7 +49,7 @@ Para instalarlas, repetir con `--apply /ruta/de/respaldo-fuera-de-web`, usando u
 - Kárdex: movimientos nativos; el saldo inicial suma los anteriores al mes y el final aplica entradas/salidas hasta el corte, incluso en meses sin movimientos. No se mezclan productos con distintas unidades.
 - Pedidos: líneas abiertas de clientes y proveedores, descontando expediciones/recepciones confirmadas; usa el vínculo de almacén de la cohorte cuando existe. El conteo de documentos elimina duplicados. No reconstruye el estado histórico de pedidos cerrados posteriormente.
 - Inventario: último día de conteos finalizados (`status=2`) hasta el corte. Lotes: saldo positivo actual y fecha `eatby`; conserva `sellby` por separado. No cambia existencias ni regulariza diferencias.
-- Área técnica: tablas actuales de `demomercadopago`. Entorno de cada operación; correos enmascarados y errores resumidos. Consistencia solo evalúa operaciones pagadas o con error de sincronización, comparando factura válida y pago asignado en la misma moneda. No cubre pagos parciales, anticipos ni notas de crédito.
+- Área técnica: Tickets, pagos, facturas y controles nativos, además de `demomercadopago` cuando tiene actividad. Las facturas nativas se contrastan con sus líneas y cobros; sus saldos pendientes se distinguen de fallos. La pasarela conserva la evaluación de su flujo directo pagado/sincronizado. Correos enmascarados y errores externos resumidos. No cubre anticipos sin asignar ni notas de crédito.
 
 **Disponibilidad de fuentes:** la VM de equipo tiene cobros e inventarios de la carga académica de enero. Sus cobros nativos se muestran aunque no exista un cierre de caja; los importes de apertura, declarado y diferencia quedan sin medición. Las facturas pendientes no se consideran cobros. No hay operaciones de Mercado Pago ni Culqi instalado. Una fuente vacía se informa como tal, sin interpretarla como conciliación correcta. El portal no cobra, reintenta, envía correo ni llama a pasarelas.
 

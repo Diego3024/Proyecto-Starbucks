@@ -64,7 +64,7 @@
       })
       .join("");
     var filters =
-      choice(
+      (currentPage.id === "health" ? '<span class="badge provider-badge">Consulta actual · ' + h.escape(SB_BOOTSTRAP.meta.today) + '</span>' : choice(
         "period-filter",
         "Periodo",
         "calendar-days",
@@ -75,29 +75,27 @@
             return { id: p, name: h.periodLabel(p) };
           }),
         state.period,
-      ) +
-      choice(
+      )) +
+      (currentPage.id === "health" ? "" : choice(
         "environment-filter",
         "Entorno",
         "flask-conical",
         SB.config.environments,
         state.environment,
-      ) +
+      )) +
       (currentPage.id === "payments"
         ? choice(
             "gateway-filter",
-            "Pasarela",
+            "Origen del pago",
             "credit-card",
             [
-              { id: "all", name: "Todas las pasarelas" },
-              { id: "mercadopago", name: "Mercado Pago" },
-
-            ],
+              { id: "all", name: "Todos los orígenes" },
+            ].concat((SB_BOOTSTRAP.payload.providers || []).map(id=>({id:id,name:id==='dolibarr'?'Dolibarr · pagos nativos':'Mercado Pago'}))),
             state.gateway,
           )
         : '<span class="badge provider-badge">' +
           h.icon("plug-zap") +
-          "Mercado Pago</span>") +
+          (["notifications", "email"].includes(currentPage.id) ? "Mercado Pago" : "Dolibarr") + "</span>") +
       choice(
         "status-filter",
         "Estado",
@@ -107,7 +105,7 @@
       );
     document.getElementById("app").innerHTML =
       '<a class="skip-link" href="#main-content">Ir al contenido</a><div class="app-shell"><div id="mobile-backdrop" class="mobile-backdrop"></div><aside class="sidebar" id="sidebar" aria-label="Navegación principal"><a href="' +
-      link("payments") +
+      link("tickets") +
       '" class="brand" aria-label="Starbucks, área técnica">' +
       emblem() +
       '<div><div class="brand-name">STARBUCKS</div><div class="brand-subtitle">SYSTEM MONITORING</div></div></a><div class="nav-section">ÁREA TÉCNICA</div><nav>' +
@@ -124,7 +122,7 @@
       h.icon("circle-help") +
       '</button><span class="topbar-divider"></span><div class="top-profile"><div class="avatar">ST</div><div><strong>Soporte</strong><small>Área técnica</small></div></div></div></header><main class="content" id="main-content"><section class="page-heading"><div><div class="eyebrow">MONITOREO DEL SISTEMA <span>' +
       String(SB.config.pages.indexOf(currentPage) + 1).padStart(2, "0") +
-      ' / 04</span></div><div class="heading-title"><h1>' +
+      ' / ' + String(SB.config.pages.length).padStart(2,"0") + '</span></div><div class="heading-title"><h1>' +
       currentPage.title +
       '</h1><span class="badge badge-demo">Datos de Dolibarr</span></div><p>' +
       currentPage.description +
@@ -339,7 +337,7 @@
       })
         ? status
         : "all",
-      gateway: ["all", "mercadopago", "culqi"].includes(gateway)
+      gateway: ["all"].concat(SB_BOOTSTRAP.payload.providers || []).includes(gateway)
         ? gateway
         : "all",
     };
@@ -361,7 +359,7 @@
   function showHelp() {
     dialog(
       "Acerca del módulo técnico",
-      "<p>Este módulo es una <strong>vista de lectura de Dolibarr</strong>. Consulta registros existentes, sin llamar a pasarelas, realizar cobros ni enviar correos.</p><p>Los filtros modifican indicadores, gráficos y tablas. Las exportaciones respetan esos filtros y la búsqueda del detalle.</p><p>Los eventos, correos y validaciones de consistencia corresponden a <strong>Mercado Pago</strong>. Culqi no está instalado en esta VM; no se generan operaciones de ejemplo.</p><p><strong>Enviado</strong> indica un envío registrado; no confirma lectura ni entrega. Las incidencias de consistencia se asignan una sola vez por venta, priorizando la falta de factura.</p>",
+      "<p>Esta vista consulta registros de Dolibarr, sin cobrar ni enviar mensajes. Los filtros y la búsqueda se aplican a las exportaciones.</p><p>Incidencias muestra los tickets creados en el mes y su estado actual, no una reconstrucción histórica del estado. El promedio de resolución usa sólo los cerrados con fechas registradas.</p><p>Pagos incluye registros nativos y de pasarela, identificados por origen. Consistencia distingue un saldo comercial pendiente de una diferencia técnica. Calidad de datos revisa el estado actual y explica las fuentes sin actividad; no mide disponibilidad del servidor ni acredita copias de seguridad.</p>",
     );
   }
   function setExport(source) {
@@ -382,7 +380,7 @@
     return Object.assign(
       {
         title: currentPage.title,
-        period: h.periodLabel(state.period),
+        period: currentPage.id === "health" ? "Consulta actual · " + SB_BOOTSTRAP.meta.today : h.periodLabel(state.period),
         category:
           environment +
           " | " +
@@ -390,9 +388,9 @@
           (currentPage.id === "payments"
             ? " | " +
               (state.gateway === "all"
-                ? "Todas las pasarelas"
-                : state.gateway === "culqi"
-                  ? "Culqi"
+                ? "Todos los orígenes"
+                : state.gateway === "dolibarr"
+                  ? "Dolibarr"
                   : "Mercado Pago")
             : ""),
         filename: currentPage.id + "-" + state.period,

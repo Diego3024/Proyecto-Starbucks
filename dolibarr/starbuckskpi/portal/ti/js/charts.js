@@ -122,7 +122,7 @@
         }),
         datasets: [
           {
-            label: "Pagadas",
+            label: "Registrados / confirmados",
             data: groups.map(function (g) {
               return g.paid;
             }),

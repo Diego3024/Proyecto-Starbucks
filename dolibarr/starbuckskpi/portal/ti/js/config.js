@@ -21,14 +21,19 @@
     },
     pages: [
       {
+        id:"tickets",title:"Incidencias y soporte",shortTitle:"Incidencias y soporte",file:"pages/incidencias.html",icon:"tickets",
+        description:"Incidencias creadas en el período: estado actual, severidad, sede y tiempos de resolución registrados.",
+        statuses:[{id:"open",name:"Abiertas"},{id:"closed",name:"Cerradas"},{id:"cancelled",name:"Canceladas"}]
+      },
+      {
         id: "payments",
-        title: "Estado de pagos digitales",
-        shortTitle: "Pagos digitales",
+        title: "Pagos y trazabilidad",
+        shortTitle: "Pagos registrados",
         file: "index.html",
         icon: "credit-card",
-        description: "Una visión de las operaciones con Mercado Pago y Culqi.",
+        description: "Pagos nativos de Dolibarr y operaciones de pasarela, identificados por su origen y sin duplicar pagos vinculados.",
         statuses: [
-          { id: "paid", name: "Pagada" },
+          { id: "paid", name: "Registrado / confirmado" },
           { id: "pending", name: "Pendiente" },
           { id: "failed", name: "Con error" },
         ],
@@ -62,18 +67,24 @@
       },
       {
         id: "consistency",
-        title: "Consistencia de ventas digitales",
+        title: "Consistencia de documentos",
         shortTitle: "Consistencia de ventas",
         file: "pages/consistencia.html",
         icon: "list-checks",
-        description:
-          "Validación de pagos, pedidos, facturas y cobros de Mercado Pago.",
+        description: "Comprueba importes de facturas y cobros. Un saldo pendiente registrado se distingue de un problema técnico.",
         statuses: [
           { id: "ok", name: "Consistente" },
           { id: "missing_invoice", name: "Sin factura" },
           { id: "missing_payment", name: "Sin cobro" },
           { id: "amount_mismatch", name: "Importe diferente" },
+          { id: "pending_balance", name: "Saldo pendiente registrado" },
+          { id: "status_mismatch", name: "Estado de pago por revisar" },
         ],
+      },
+      {
+        id:"health",title:"Calidad de datos y fuentes",shortTitle:"Calidad de datos",file:"pages/calidad.html",icon:"database",
+        description:"Controles del estado actual de inventario, asignaciones de pago y catálogo. No mide disponibilidad histórica del servidor.",
+        statuses:[{id:"ok",name:"Sin diferencias detectadas"},{id:"review",name:"Por revisar"}]
       },
     ],
   };

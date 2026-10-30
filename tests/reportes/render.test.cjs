@@ -13,8 +13,8 @@ function templates(area){
   if(area==='operaciones')run('report-kit.js');
   return {c,run};
 }
-test('All sixteen templates render empty ERP results without invalid numbers',()=>{
-  for(const [area,pages] of Object.entries({direccion:['overview','sales','products','profitability','customers'],operaciones:['sales','cash','stock','ledger','inventory','orders','expiry'],ti:['payments','notifications','email','consistency']})){
+test('All eighteen templates render empty ERP results without invalid numbers',()=>{
+  for(const [area,pages] of Object.entries({direccion:['overview','sales','products','profitability','customers'],operaciones:['sales','cash','stock','ledger','inventory','orders','expiry'],ti:['tickets','health','payments','notifications','email','consistency']})){
     for(const page of pages){
       const {c,run}=templates(area);
       c.SB.periodDays=()=>23;
@@ -77,5 +77,20 @@ test('Both SUNAT-style views retain opening, metadata and chronological rows in 
     assert.equal(captured.columns.length,mode==='valued'?15:9);
     assert.equal(out.rows.length,2);assert.ok(out.metadata.some(r=>r[0]==='RUC'&&r[1]==='Pendiente de registrar'));
     assert.equal(out.headers.some(h=>h.includes('costo unitario')),mode==='valued');
+  }
+});
+test('Technical native views render actual rows and escape ticket labels',()=>{
+  for(const page of ['tickets','health','payments','consistency']){
+    const {c,run}=templates('ti');let table;
+    c.SB_BOOTSTRAP.payload={payments:[],notifications:[],emails:[],audits:[],tickets:[],health:[],providers:['dolibarr'],availability:{nativePayments:3000,tickets:168}};
+    c.SB_BOOTSTRAP.meta={today:'2026-10-30'};c.SB.periodDays=()=>31;run('data.js');
+    const row={id:'TK1',date:'2026-01-01',period:'2026-01',subject:'<script>alert(1)</script>',site:'Lima',assignee:'Soporte',severity:'HIGH',status:'open',statusLabel:'En curso',createdAt:'2026-01-01T10:00:00-05:00'};
+    const rows=page==='tickets'?[row]:page==='health'?[{id:'units',name:'Productos sin unidad',scope:'Catálogo',status:'review',affected:59,statusLabel:'Por revisar'}]:[];
+    c.SB.ui.table=o=>{table=o;return '<table></table>';};c.SB.ui.tableRows=()=>table.rows;
+    run('pages/'+page+'.js');const summary=c.SB.store.summary(page,rows);
+    const html=c.render({rows,summary,prior:summary,state:{period:'2026-01',status:'all'}});
+    assert.doesNotMatch(html,/NaN|undefined|Infinity|<script>/);assert.ok(table);
+    if(page==='tickets')assert.equal(table.rows[0].id,'TK1');
+    if(page==='health')assert.match(html,/3[.,]?000/);
   }
 });

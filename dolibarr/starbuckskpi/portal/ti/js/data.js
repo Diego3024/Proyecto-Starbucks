@@ -7,12 +7,14 @@ function pad(n,length){return String(n).padStart(length||2,"0");}
     notifications: notifications,
     email: emails,
     consistency: audits,
+    tickets: SB_BOOTSTRAP.payload.tickets || [],
+    health: SB_BOOTSTRAP.payload.health || [],
   };
   function query(page, filters) {
     return sources[page].filter(function (row) {
       return (
-        row.period === filters.period &&
-        (filters.environment === "all" ||
+        (page === "health" || row.period === filters.period) &&
+        (page === "health" || filters.environment === "all" ||
           row.environment === filters.environment) &&
         (filters.status === "all" || row.status === filters.status) &&
         (page !== "payments" ||
@@ -32,6 +34,13 @@ function pad(n,length){return String(n).padStart(length||2,"0");}
     }, 0);
   }
   function summary(page, rows) {
+    if (page === "tickets") {
+      var resolved=rows.filter(r=>r.status==='closed' && r.resolutionHours!=null);
+      return {total:rows.length,open:count(rows,'open'),closed:count(rows,'closed'),cancelled:count(rows,'cancelled'),
+        critical:rows.filter(r=>r.status==='open' && ['HIGH','BLOCKING'].includes(r.severity)).length,
+        averageHours:resolved.length?sum(resolved,'resolutionHours')/resolved.length:null};
+    }
+    if (page === "health") return {total:rows.length,ok:count(rows,'ok'),review:count(rows,'review'),affected:sum(rows,'affected')};
     if (page === "payments")
       return {
         total: rows.length,
@@ -61,8 +70,9 @@ function pad(n,length){return String(n).padStart(length||2,"0");}
       };
     return {
       total: rows.length,
-      consistent: count(rows, "ok"),
-      issues: rows.length - count(rows, "ok"),
+      consistent: count(rows, "ok") + count(rows, "pending_balance"),
+      pendingBalance: count(rows, "pending_balance"),
+      issues: rows.length - count(rows, "ok") - count(rows, "pending_balance"),
       withInvoice: rows.filter(function (r) {
         return r.hasInvoice;
       }).length,
@@ -94,7 +104,7 @@ function pad(n,length){return String(n).padStart(length||2,"0");}
         return r.gateway === g;
       });
       return {
-        name: g === "culqi" ? "Culqi" : "Mercado Pago",
+        name: g === "dolibarr" ? "Dolibarr" : (g === "culqi" ? "Culqi" : "Mercado Pago"),
         paid: count(group, "paid"),
         pending: count(group, "pending"),
         failed: count(group, "failed"),

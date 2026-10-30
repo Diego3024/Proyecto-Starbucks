@@ -9,7 +9,7 @@
           priority:
             r.status === "missing_invoice"
               ? 4
-              : r.status === "missing_payment"
+              : ["missing_payment", "status_mismatch"].includes(r.status)
                 ? 3
                 : r.status === "amount_mismatch"
                   ? 2
@@ -19,7 +19,7 @@
     ui.setExport(function () {
       return {
         kpis: [
-          ["Ventas pagadas", h.number(s.total)],
+          ["Facturas / operaciones", h.number(s.total)],
           ["Consistentes", h.number(s.consistent)],
           ["Por revisar", h.number(s.issues)],
           ["Consistencia", h.pct(h.rate(s.consistent, s.total))],
@@ -55,18 +55,18 @@
     var kpis =
       '<section class="kpi-grid">' +
       ui.kpi(
-        "Ventas pagadas",
+        "Facturas / operaciones",
         h.number(s.total),
         "shopping-bag",
         null,
-        "operaciones evaluadas de Mercado Pago",
+        "facturas válidas y flujo de pasarela",
       ) +
       ui.kpi(
         "Consistentes",
         h.number(s.consistent),
         "circle-check",
         null,
-        "registros e importes coinciden",
+        "sin diferencias técnicas detectadas",
         true,
       ) +
       ui.kpi(
@@ -99,7 +99,7 @@
       '<section class="card">' +
       ui.cardHeader(
         "Incidencias detectadas",
-        "Una clasificación principal por venta",
+        "Saldo pendiente comercial separado de las diferencias técnicas",
       ) +
       '<div class="card-body"><div class="incident-list"><div class="incident-item"><span class="incident-icon red">' +
       h.icon("file-x-2") +
@@ -107,7 +107,7 @@
       s.missingInvoice +
       '</strong></div><div class="incident-item"><span class="incident-icon">' +
       h.icon("wallet") +
-      "</span><span>Sin cobro vinculado</span><strong>" +
+      "</span><span>Marcada pagada sin cobro</span><strong>" +
       s.missingPayment +
       '</strong></div><div class="incident-item"><span class="incident-icon">' +
       h.icon("badge-alert") +
@@ -115,7 +115,7 @@
       s.differentAmount +
       '</strong></div></div><div class="incident-foot">' +
       h.icon("info") +
-      "Se prioriza la falta de factura para evitar contar la misma venta en varias incidencias.</div></div></section>";
+      h.number(s.pendingBalance || 0) + " facturas con saldo pendiente registrado, sin contarlas como fallos técnicos. La clasificación principal evita duplicar incidencias.</div></div></section>";
     var table = ui.table({
       id: "consistency",
       title: "Detalle de consistencia",
@@ -184,9 +184,12 @@
           r,
           [
             ["Pedido", r.orderId, true],
-            ["Referencia Mercado Pago", r.providerId, true],
+            ["Referencia de pasarela", r.providerId, true],
             ["Factura vinculada", r.invoiceId, true],
             ["Cobro vinculado", r.paymentId, true],
+            ["Resultado", r.statusLabel],
+            ["Saldo pendiente", r.remainingCents == null ? "No aplica" : h.moneyFull(r.remainingCents)],
+            ["Suma de líneas", r.lineAmountCents == null ? "No evaluada en esta fuente" : h.moneyFull(r.lineAmountCents)],
             ["Importe de venta", h.moneyFull(r.amountCents)],
             [
               "Importe de factura",
@@ -208,7 +211,7 @@
             ],
             ["Entorno", r.environmentName],
           ],
-          "Se revisan ventas digitales pagadas o con error de sincronización: factura válida y cobro asignado por el mismo importe. No cubre anticipos, pagos parciales ni notas de crédito.",
+          "Las facturas nativas se contrastan con sus líneas y pagos asignados; los saldos comerciales pendientes no se cuentan como errores. No cubre anticipos sin asignar ni notas de crédito.",
         );
       },
     });
@@ -221,7 +224,7 @@
       table +
       '<div class="technical-alert info">' +
       h.icon("info") +
-      "<span>La validación representa el flujo directo de Mercado Pago. Las diferencias se muestran para revisión; no se modifica ningún documento.</span></div>"
+      "<span>Se revisan facturas nativas y registros de pasarela. Un saldo pendiente o pago parcial registrado no implica un fallo. Las diferencias se muestran para revisión; no se modifica ningún documento.</span></div>"
     );
   }
   function after(c) {
@@ -230,7 +233,7 @@
       SB.charts.bars(
         "integrity-chart",
         [
-          "Ventas pagadas",
+          "Facturas / operaciones",
           "Con factura vinculada",
           "Con cobro vinculado",
           "Sin diferencias de importe",

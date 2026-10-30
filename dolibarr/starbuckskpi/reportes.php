@@ -7,7 +7,7 @@ if (!$user->hasRight('starbucksdashboards', 'read')) accessforbidden();
 $pages = array(
     'direccion'=>array('overview'=>'Resumen ejecutivo','sales'=>'Reporte de ventas','products'=>'Desempeño de productos','profitability'=>'Rentabilidad de productos','customers'=>'Clientes y recurrencia'),
     'operaciones'=>array('sales'=>'Ventas facturadas del día','cash'=>'Cuadre de caja','stock'=>'Stock y reposición','ledger'=>'Kárdex de productos','inventory'=>'Diferencias de inventario','orders'=>'Pedidos y compras pendientes','expiry'=>'Lotes y vencimientos'),
-    'ti'=>array('payments'=>'Estado de pagos digitales','notifications'=>'Notificaciones de Mercado Pago','email'=>'Comprobantes por correo','consistency'=>'Consistencia de ventas digitales')
+    'ti'=>array('tickets'=>'Incidencias y soporte','payments'=>'Pagos y trazabilidad','consistency'=>'Consistencia de documentos','health'=>'Calidad de datos y fuentes','notifications'=>'Notificaciones de Mercado Pago','email'=>'Comprobantes por correo')
 );
 $area=GETPOST('area','aZ09'); if(!is_string($area) || !isset($pages[$area]))$area='direccion';
 $page=GETPOST('reporte','aZ09'); if(!is_string($page) || !isset($pages[$area][$page]))$page=array_key_first($pages[$area]);
@@ -27,7 +27,7 @@ try {
 }
 if(GETPOST('datos','int')) { header('Content-Type: application/json; charset=utf-8'); print json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit; }
 $root=rtrim(dirname($_SERVER['SCRIPT_NAME']),'/');
-$version='2.2.0';
+$version='2.3.0';
 $asset=function($file)use($root){return $root.'/'.$file.'?v='.substr(hash_file('sha256',__DIR__.'/'.$file),0,12);};
 $data['area']=$area;$data['page']=$page;$data['login']=$user->login;$data['erpHome']=DOL_URL_ROOT.'/index.php';$data['assets']=$root.'/portal/'.$area.'/';
 $data['moduleRoot']=$root;$data['logo']=$asset('img/starbucks-logo.png');
@@ -40,7 +40,7 @@ $scriptsAfter=array('data.js','helpers.js');
 if($area==='operaciones')$scriptsAfter[]='operations.js';if($area==='ti')$scriptsAfter[]='technical.js';
 $scriptsAfter=array_merge($scriptsAfter,array('charts.js','ui.js','exports.js'));
 if($area==='operaciones')$scriptsAfter[]='report-kit.js';
-$pageFile=array('overview'=>'overview','sales'=>'sales','products'=>'products','profitability'=>'profitability','customers'=>'customers','cash'=>'cash','stock'=>'stock','ledger'=>'ledger','inventory'=>'inventory','orders'=>'orders','expiry'=>'expiry','payments'=>'payments','notifications'=>'notifications','email'=>'email','consistency'=>'consistency');
+$pageFile=array('overview'=>'overview','sales'=>'sales','products'=>'products','profitability'=>'profitability','customers'=>'customers','cash'=>'cash','stock'=>'stock','ledger'=>'ledger','inventory'=>'inventory','orders'=>'orders','expiry'=>'expiry','payments'=>'payments','notifications'=>'notifications','email'=>'email','consistency'=>'consistency','tickets'=>'tickets','health'=>'health');
 $scriptsAfter[]='pages/'.$pageFile[$page].'.js';
 ?><!doctype html>
 <html lang="es-PE"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
