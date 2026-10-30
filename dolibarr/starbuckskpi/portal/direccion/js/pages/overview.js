@@ -94,8 +94,8 @@
     var top =
       '<section class="card">' +
       ui.cardHeader(
-        "Productos destacados",
-        "Los mayores aportes a tus ventas",
+        "Destacados por ventas netas",
+        "Ordenados por importe del período; un precio alto puede liderar con menos unidades",
         '<a class="text-link" href="' +
           ui.link("products") +
           '">Ver productos ' +
@@ -117,7 +117,10 @@
           );
         })
         .join("") +
-      "</tbody></table></div></section>";
+      "</tbody></table></div>" + ui.cardHeader("Más vendidos por unidades", "Cantidad vendida con los mismos filtros; puede diferir del ranking por importe") +
+      '<div class="table-wrap"><table class="data-table"><caption class="sr-only">Productos más vendidos por unidades</caption><thead><tr><th>Producto</th><th class="right">Unidades</th><th class="right">Ventas netas</th></tr></thead><tbody>' +
+      c.products.slice().sort((a,b)=>b.units-a.units || b.revenue-a.revenue).slice(0,3).map((p,i)=>'<tr><td>'+ui.productCell(p,i+1)+'</td><td class="right strong num">'+h.number(p.units)+'</td><td class="right num">'+h.money(p.revenue)+'</td></tr>').join("") +
+      '</tbody></table></div></section>';
     var insight =
       '<section class="insight-card"><h2 class="insight-title">' +
       h.icon("sparkles") +

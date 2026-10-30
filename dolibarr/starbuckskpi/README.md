@@ -1,8 +1,14 @@
 # Portal de reportes para Dolibarr
 
-Versión **2.3.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
+Versión **2.4.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
 
 ### Área técnica conectada con los módulos nativos
+
+En Alta dirección, los destacados se ordenan por ventas netas y se comparan con
+otro ranking por unidades. Los precios altos pueden hacer que ambos líderes
+difieran. Las posiciones dependen de las ventas del período y categoría, sin
+rotaciones aleatorias de tarjetas. La carga de junio cambia la demanda simulada
+por sede, semana y horario; no modifica las cifras de meses anteriores.
 
 La entrada de Área técnica abre Incidencias y soporte. Pagos y trazabilidad consulta los pagos nativos, mientras que Consistencia evalúa las facturas normales válidas contra sus líneas y pagos asignados. Calidad de datos revisa las existencias frente al kárdex, los saldos negativos, productos sin unidad y pagos con asignaciones diferentes. Todas son consultas SELECT de la entidad activa.
 

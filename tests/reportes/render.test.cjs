@@ -94,3 +94,18 @@ test('Technical native views render actual rows and escape ticket labels',()=>{
     if(page==='health')assert.match(html,/3[.,]?000/);
   }
 });
+test('Featured products distinguish net revenue from units without shuffling the ranking',()=>{
+  const {c,run}=templates('direccion');
+  const rows=[{id:'1',name:'Artículo caro',categoryName:'Merch',revenue:10000,units:1,price:10000},{id:'2',name:'Café popular',categoryName:'Bebidas',revenue:5000,units:100,price:50}];
+  c.SB.periodDays=()=>30;
+  const summary={units:101,revenue:15000,invoices:50,customers:30,recurring:5,margin:.5,gross:7500};
+  run('pages/overview.js');
+  let html=c.render({products:rows,summary,prior:summary,priorPeriod:'2026-05',categories:[],state:{period:'2026-06'}});
+  let net=html.split('Destacados por ventas netas')[1].split('Más vendidos por unidades')[0];
+  let units=html.split('Más vendidos por unidades')[1];
+  assert.ok(net.indexOf('Artículo caro')<net.indexOf('Café popular'));
+  assert.ok(units.indexOf('Café popular')<units.indexOf('Artículo caro'));
+  run('pages/products.js');html=c.render({products:rows,summary,prior:summary,state:{period:'2026-06'}});
+  assert.match(html,/Más vendido por unidades: <strong>Café popular/);
+  assert.equal(rows[0].id,'1','Template does not mutate the factual revenue order');
+});

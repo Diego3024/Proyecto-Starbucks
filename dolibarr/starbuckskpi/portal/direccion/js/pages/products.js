@@ -8,13 +8,15 @@
   function render(c) {
     var s = c.summary,
       leader = c.products[0],
-      rows = c.products;
+      rows = c.products,
+      unitLeader = rows.slice().sort((a,b)=>b.units-a.units || b.revenue-a.revenue)[0];
     ui.setExport(function () {
       return {
         kpis: [
           ["Unidades vendidas", h.number(s.units)],
           ["Productos analizados", h.number(rows.length)],
           ["Líder en ingresos", leader ? leader.name : "—"],
+          ["Líder por unidades", unitLeader ? unitLeader.name : "—"],
           [
             "Participación del líder",
             leader ? h.pct(leader.revenue / s.revenue) : "0%",
@@ -82,7 +84,7 @@
     var featured =
       '<section class="card featured-product"><div class="feature-kicker">' +
       h.icon("sparkles") +
-      "Producto destacado</div>" +
+      "Destacado por ventas netas</div>" +
       (leader
         ? '<div class="portal-feature-image">' + h.photo(leader, "portal-feature-photo") + "</div>"
         : coffeeArt()) +
@@ -96,10 +98,11 @@
       (leader ? h.number(leader.units) : "0") +
       '</strong><span>UNIDADES VENDIDAS</span></div><div><strong class="num">' +
       (leader ? h.money(leader.revenue) : "S/ 0") +
-      "</strong><span>VENTAS NETAS</span></div></div></section>";
+      "</strong><span>VENTAS NETAS</span></div></div><p>Más vendido por unidades: <strong>" +
+      (unitLeader ? h.escape(unitLeader.name) + " · " + h.number(unitLeader.units) : "Sin ventas") + "</strong></p></section>";
     var table = ui.table({
       id: "products",
-      title: "Ranking comercial",
+      title: "Ranking comercial por ventas netas",
       rows: rows,
       searchFields: ["name", "id", "categoryName"],
       searchPlaceholder: "Buscar producto…",
