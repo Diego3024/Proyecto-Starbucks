@@ -1,5 +1,9 @@
 # Starbucks · Tienda web conectada a Dolibarr
 
+## Revisar cambios y actualizar Ubuntu
+
+El flujo de [CI/CD para Ubuntu](docs/equipo/CI_CD_UBUNTU.md) comprueba cada Pull Request y prepara el despliegue de `main` con respaldo y recuperación de código. El despliegue empieza desactivado: el propietario debe registrar el runner de la VM y habilitarlo después de revisar el cambio. No necesita Vercel ni importa bases de datos.
+
 ## Equipo en Windows o máquina virtual Linux
 
 Empezar por [agente.md: contexto e instalación del equipo](agente.md) y la [actualización al dashboard de 23 reportes](docs/equipo/ACTUALIZACION_REPORTES_23.md). El código incluye tres áreas, Anticipar y Cómo leer, más el selector de local en checkout. Los generadores de datos 2025–2026 requieren adaptar los IDs a cada instalación; no se comparte la base privada. El Word de planificación y parte de la guía anterior describen la versión histórica de 20 reportes.

@@ -1,0 +1,112 @@
+name: Pruebas y despliegue Ubuntu
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ubuntu-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verificar:
+    name: Verificar proyecto
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Validar el flujo de GitHub Actions
+        run: |
+          mkdir -p "$RUNNER_TEMP/actionlint"
+          curl -fsSL https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz -o "$RUNNER_TEMP/actionlint/tool.tar.gz"
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $RUNNER_TEMP/actionlint/tool.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint/tool.tar.gz" -C "$RUNNER_TEMP/actionlint" actionlint
+          "$RUNNER_TEMP/actionlint/actionlint" -config-file .github/actionlint.yaml .github/workflows/ubuntu.yml
+      - name: Preparar PHP 8.3
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y php8.3-cli php8.3-mbstring
+          sudo update-alternatives --set php /usr/bin/php8.3
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Comprobar TypeScript
+        run: npm run typecheck
+      - name: Validar PHP y pagos sin cobrar
+        run: |
+          find dolibarr -name '*.php' -print0 | xargs -0 -n1 php -l
+          npm run test:payments
+      - name: Probar empaquetado y recuperación del despliegue
+        run: python3 -m unittest discover -s tests/cicd -v
+      - name: Compilar servidor Node
+        env:
+          NITRO_PRESET: node-server
+        run: npm run build
+      - name: Preparar versión sin secretos
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: python3 scripts/cicd/package_release.py --sha "$RELEASE_SHA" --output artifacts/ubuntu-release.tar.gz
+      - name: Conservar versión de main
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: ubuntu-${{ github.sha }}
+          path: artifacts/ubuntu-release.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  desplegar:
+    name: Actualizar Ubuntu
+    needs: verificar
+    # El propietario registra el runner y habilita esta variable después de revisar el PR.
+    if: >-
+      github.repository == 'Diego3024/Proyecto-Starbucks' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      vars.UBUNTU_DEPLOY_ENABLED == 'true'
+    runs-on: [self-hosted, Linux, X64, starbucks-ubuntu]
+    timeout-minutes: 15
+    concurrency:
+      group: starbucks-ubuntu-deploy
+      cancel-in-progress: false
+    steps:
+      # No checkout ni npm en la VM: solo se recibe el paquete ya verificado.
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: ubuntu-${{ github.sha }}
+          path: ${{ runner.temp }}/starbucks-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Respaldar, actualizar y comprobar catálogo
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          RELEASE_FILE: ${{ runner.temp }}/starbucks-${{ github.run_id }}-${{ github.run_attempt }}/ubuntu-release.tar.gz
+          GH_TOKEN: ${{ github.token }}
+          GH_API_URL: ${{ github.api_url }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # Una ejecución vieja no debe reemplazar una versión más reciente de main.
+          current=$(python3 - <<'PY'
+          import json, os, urllib.request
+          u = os.environ['GH_API_URL'] + '/repos/' + os.environ['GH_REPOSITORY'] + '/git/ref/heads/main'
+          r = urllib.request.Request(u, headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'})
+          with urllib.request.urlopen(r, timeout=30) as response:
+              print(json.load(response)['object']['sha'])
+          PY
+          )
+          if [ "$current" != "$RELEASE_SHA" ]; then
+            echo 'Versión superada por otro cambio de main; no se despliega.'
+            exit 0
+          fi
+          sudo -n /usr/local/sbin/starbucks-deploy "$RELEASE_FILE" "$RELEASE_SHA"
