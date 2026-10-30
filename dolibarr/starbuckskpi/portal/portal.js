@@ -7,10 +7,12 @@
     operaciones: 'Facturado no equivale a cobrado. Stock y lotes actuales al ' + B.meta.today + '. Kárdex reconstruido; pedidos abiertos actuales. Caja/inventario sin registros no equivalen a conciliación correcta.',
     ti: 'Mercado Pago: registros existentes, sin cobrar ni enviar correos. Envío registrado no confirma entrega. No cubre pagos parciales, anticipos ni notas de crédito.'
   })[B.area];
+  if (B.area === 'operaciones' && B.page === 'ledger') SB.reportCriteria += ' Formato de consulta 12.1/13.1 por producto y almacén. Promedio ponderado móvil; costos faltantes sin medición. Referencias internas y códigos de operación referenciales. No es un PLE validado.';
+  if (B.area === 'operaciones' && B.page === 'cash') SB.reportCriteria += ' Cobros asignados a facturas normales válidas, según fecha del pago. No cubre anticipos sin asignar ni notas de crédito. Sin cierres no se calcula diferencia de caja.';
   SB.portalLink = function (id, state) {
     const params = new URLSearchParams({ area: B.area, reporte: id });
     if (state) {
-      const keys = { period: 'periodo', category: 'categoria', date: 'fecha', warehouse: 'almacen', status: 'estado', product: 'producto', kind: 'tipo', environment: 'entorno', gateway: 'pasarela' };
+      const keys = { period: 'periodo', category: 'categoria', date: 'fecha', warehouse: 'almacen', status: 'estado', product: 'producto', kind: 'tipo', ledgerFormat:'formato', environment: 'entorno', gateway: 'pasarela' };
       Object.keys(keys).forEach(k => { if (state[k] != null) params.set(keys[k], state[k]); });
     }
     return location.pathname + '?' + params.toString();
@@ -29,7 +31,8 @@
   config.defaultPeriod = B.meta.cutoff.slice(0, 7);
   if (B.area === 'direccion') config.categories = B.payload.categories;
   if (B.area === 'operaciones') {
-    config.defaultDate = ['sales', 'ledger'].includes(B.page) ? B.meta.lastSaleDate : B.meta.today;
+    const receiptDates = (B.payload.data.cash || []).map(r => r.date).sort();
+    config.defaultDate = B.page === 'cash' && receiptDates.length ? receiptDates[receiptDates.length - 1] : (['sales', 'ledger'].includes(B.page) ? B.meta.lastSaleDate : B.meta.today);
     config.dates = ['stock', 'expiry'].includes(B.page) ? [B.meta.today] : B.payload.dates;
     config.warehouses = B.payload.warehouses;
     config.defaultWarehouse = 'all';

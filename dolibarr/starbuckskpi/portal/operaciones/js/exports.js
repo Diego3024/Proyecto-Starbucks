@@ -1,7 +1,7 @@
 (function () {
   "use strict";
   function clean(value) {
-    return String(value == null ? "" : value).replace(/[\u00a0\u202f]/g, " ");
+    return String(value == null ? "" : value).replace(/[\u00a0\u202f]/g, " ").replace(/[\u2010-\u2015]/g, "-");
   }
   function cell(value) {
     var s = clean(value);
@@ -20,10 +20,12 @@
     (report.kpis || []).forEach(function (k) {
       lines.push([k[0], k[1]]);
     });
+    (report.metadata || []).forEach(function (r) { lines.push(r); });
     lines.push([], report.headers || []);
     (report.rows || []).forEach(function (r) {
       lines.push(r);
     });
+    if (report.totals) lines.push(report.totals);
     return (
       "\ufeff" +
       lines
@@ -98,11 +100,25 @@
     var y = 67;
     var criteria = doc.splitTextToSize(clean(SB.reportCriteria || "Consulta de Dolibarr"), width - 30);
     doc.setFontSize(7); doc.text(criteria, 15, y); y += criteria.length * 4 + 6;
+    var ledger = /^sunat-/.test(report.formatId || "");
+    if (ledger) {
+      var metadata = report.metadata || [], colWidth = (width - 36) / 2;
+      for (var i = 0; i < metadata.length; i += 2) {
+        var left = doc.splitTextToSize(clean(metadata[i][0] + ': ' + metadata[i][1]), colWidth);
+        var right = metadata[i+1] ? doc.splitTextToSize(clean(metadata[i+1][0] + ': ' + metadata[i+1][1]), colWidth) : [];
+        doc.text(left, 15, y); if (right.length) doc.text(right, 21 + colWidth, y);
+        y += Math.max(left.length, right.length) * 3.5 + 1.5;
+      }
+    } else (report.metadata || []).forEach(function (r) {
+      var text = doc.splitTextToSize(clean(r[0] + ': ' + r[1]), width - 30);
+      doc.text(text, 15, y); y += text.length * 3.5;
+    });
+    y += 4;
     var
       charts = SB.charts.all().filter(function (c) {
         return c.canvas && c.canvas.width;
       });
-    if (charts.length) {
+    if (charts.length && !report.title.startsWith("Formato")) {
       var c = charts[0],
         imgWidth = 165,
         imgHeight = Math.min(59, (imgWidth * c.canvas.height) / c.canvas.width);
@@ -138,6 +154,17 @@
         doc.text("Pagina " + page, width - 29, height - 8);
       },
     };
+    if (ledger) {
+      var valued = report.formatId === "sunat-valued";
+      table.head = [[{content:"Documento de traslado, comprobante o documento interno",colSpan:4},{content:"Operación",colSpan:1},
+        {content:"Entradas",colSpan:valued?3:1},{content:"Salidas",colSpan:valued?3:1},{content:"Saldo final",colSpan:valued?3:1}],
+        ["Fecha","Tipo","Serie","Número / referencia","Código"].concat(valued ? ["Cantidad","C. unitario","C. total","Cantidad","C. unitario","C. total","Cantidad","C. unitario","C. total"] : ["Cantidad","Cantidad","Cantidad"])];
+      table.body = table.body.map(r => r.map(v => v.replace(/^S\/\s*/,"")));
+      table.styles.fontSize=7;table.styles.cellPadding=1.5;
+      table.columnStyles={0:{cellWidth:19},1:{cellWidth:13},2:{cellWidth:12},3:{cellWidth:40},4:{cellWidth:16}};
+      if (report.totals) table.foot=[[{content:clean(report.totals[0]),colSpan:5}].concat(report.totals.slice(5).map(v=>clean(v).replace(/^S\/\s*/,"")))];
+      table.showFoot='lastPage';table.footStyles={fillColor:[228,238,230],textColor:[25,52,36]};
+    }
     if (window.jspdfAutoTable && window.jspdfAutoTable.autoTable)
       window.jspdfAutoTable.autoTable(doc, table);
     else if (typeof doc.autoTable === "function") doc.autoTable(table);

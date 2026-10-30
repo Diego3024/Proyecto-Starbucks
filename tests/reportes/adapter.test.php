@@ -48,3 +48,22 @@ echo "PASS technical adapter fixtures\n";
 expectPortal(sb_portal_product_photo('DEMO-CAP')['image']!==null,'Academic product has a local reference photo');
 expectPortal(sb_portal_product_photo('SB-COLD-LATTE')['image']==='img/products/latte-helado.png','Iced latte uses its own iced product photo');
 expectPortal(sb_portal_product_photo('../../conf')['image']===null,'Unknown reference cannot resolve an arbitrary photo path');
+class CollectionsFixtureDb extends PortalFixtureDb {
+    public function query($sql){
+        expectPortal(preg_match('/^SELECT\b/',trim($sql))===1,'Collections adapter is read-only');
+        if(strpos($sql,'information_schema.tables')!==false)return new PortalFixtureRows(array(array('TABLE_NAME'=>'exists')));
+        expectPortal(strpos($sql,'cp.entity=3')!==false&&strpos($sql,'f.entity=cp.entity')!==false,'Collections isolate invoice and payment entity');
+        expectPortal(strpos($sql,'cp.datep')!==false&&strpos($sql,'pf.amount')!==false,'Collections use payment date and allocated amount');
+        return new PortalFixtureRows(array(
+            array('rowid'=>1,'payment_id'=>1,'payment_ref'=>'P1','datep'=>'2026-01-10 10:00:00','amount'=>'5.00','method_code'=>'LIQ','invoice_ref'=>'F1','warehouse'=>2),
+            array('rowid'=>2,'payment_id'=>1,'payment_ref'=>'P1','datep'=>'2026-01-10 10:00:00','amount'=>'7.00','method_code'=>'LIQ','invoice_ref'=>'F2','warehouse'=>2),
+            array('rowid'=>3,'payment_id'=>2,'payment_ref'=>'P2','datep'=>'2026-01-10 11:00:00','amount'=>'30.00','method_code'=>'CB','invoice_ref'=>'F3','warehouse'=>0)
+        ));
+    }
+}
+$collections=sb_portal_cobros(new CollectionsFixtureDb(),3,array('2'=>'Almacén 2','0'=>'Sin almacén asignado'));
+expectPortal(count($collections)===2&&$collections[0]['receiptsCents']===1200,'Allocated amounts aggregate without duplicating a multi-invoice payment');
+expectPortal($collections[0]['paymentCount']===1&&$collections[0]['invoiceCount']===2,'Payment and invoice counts stay distinct');
+expectPortal($collections[0]['differenceCents']===null&&$collections[0]['status']==='unreconciled','Payments never invent a cash closure');
+expectPortal($collections[1]['warehouse']==='0','Unattributed payment remains unattributed');
+echo "PASS collections adapter fixtures\n";

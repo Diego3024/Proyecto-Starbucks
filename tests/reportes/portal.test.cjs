@@ -71,3 +71,33 @@ test('Technical reports filter environment and exclude unrelated lifecycle state
   assert.equal(s.store.summary('payments',rows).collected,500);
   assert.equal(s.h.pct(s.h.rate(0,0)),'Sin medición');
 });
+test('Calendar accepts quiet days and leap dates, rejects malformed and future dates', () => {
+  const s=ops({});
+  assert.equal(s.store.validDate('2026-02-01','2026-10-30'),true);
+  assert.equal(s.store.validDate('2024-02-29','2026-10-30'),true);
+  for (const d of ['2026-02-29','2026-01-32','2026-1-02','','bad','2026-11-01']) assert.equal(s.store.validDate(d,'2026-10-30'),false,d);
+});
+test('Valued ledger applies moving average and reconciles quantities and cents per warehouse', () => {
+  const m=(id,value,cost,date='2026-01-01',warehouse='1')=>({id,date,time:'10:00',product:'1',warehouse,value,unitCost:cost});
+  const s=ops({ledger:[m('1',10,2),m('2',10,4),m('3',-5,99),m('4',1,3),m('5',-1,99,'2026-01-02'),m('6',999,999,'2026-01-01','2')]});
+  const rows=s.store.query('ledger',{...filters,date:'2026-01-31'}),r=s.store.summary('ledger',rows);
+  assert.equal(rows[2].exitUnitCost,3);assert.equal(rows[2].balanceValueCents,4500);
+  assert.equal(r.entries,21);assert.equal(r.exits,6);assert.equal(r.closing,15);
+  assert.equal(r.entryValueCents,6300);assert.equal(r.exitValueCents,1800);assert.equal(r.closingValueCents,4500);
+});
+test('Historical costs carry into a quiet month; missing costs remain unknown until stock is exhausted', () => {
+  let s=ops({ledger:[{id:'1',date:'2026-01-01',time:'10:00',product:'1',warehouse:'1',value:2,unitCost:5}]});
+  let r=s.store.summary('ledger',s.store.query('ledger',{...filters,date:'2026-02-28'}));
+  assert.equal(r.opening,2);assert.equal(r.closingValueCents,1000);
+  s.data.ledger[0].unitCost=null;
+  r=s.store.summary('ledger',s.store.query('ledger',{...filters,date:'2026-02-28'}));assert.equal(r.closingValueCents,null);
+  s.data.ledger.push({id:'2',date:'2026-01-02',time:'10:00',product:'1',warehouse:'1',value:-2,unitCost:99},{id:'3',date:'2026-01-03',time:'10:00',product:'1',warehouse:'1',value:3,unitCost:2});
+  r=s.store.summary('ledger',s.store.query('ledger',{...filters,date:'2026-02-28'}));assert.equal(r.closing,3);assert.equal(r.closingValueCents,600);
+});
+test('Recorded receipts do not imply that the cash drawer reconciles', () => {
+  const s=ops({}),r=s.store.summary('cash',[
+    {method:'cash',receiptsCents:1200,openingCents:null,expectedCents:null,declaredCents:null,differenceCents:null},
+    {method:'card',receiptsCents:3000,openingCents:null,expectedCents:null,declaredCents:null,differenceCents:null},
+  ]);
+  assert.equal(r.receipts,4200);assert.equal(r.cashReceipts,1200);assert.equal(r.hasReconciliation,false);assert.equal(r.difference,null);assert.equal(r.expected,null);
+});

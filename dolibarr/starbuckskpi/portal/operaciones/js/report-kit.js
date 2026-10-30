@@ -95,7 +95,7 @@
         var m = def.metrics(c);
         if (["cash","inventory"].includes(def.id) && !c.rows.length) m = m.map(k => [k[0],"Sin registros",k[2],k[3]]);
         var
-          cols = def.columns.concat([
+          cols = (typeof def.columns === "function" ? def.columns(c) : def.columns).concat([
             {
               key: "action",
               label: '<span class="sr-only">Detalle</span>',
@@ -107,15 +107,20 @@
             },
           ]);
         ui.setExport(function () {
+          var fields = typeof def.exportFields === "function" ? def.exportFields(c) : def.exportFields;
           return {
+            title: typeof def.exportTitle === "function" ? def.exportTitle(c) : c.page.title,
+            metadata: def.metadata ? def.metadata(c) : [],
+            formatId: def.formatId ? def.formatId(c) : null,
+            totals: def.totals ? def.totals(c) : null,
             kpis: m.map(function (k) {
               return [k[0], k[1]];
             }),
-            headers: def.exportFields.map(function (f) {
+            headers: fields.map(function (f) {
               return f[0];
             }),
             rows: ui.tableRows(def.id).map(function (r) {
-              return def.exportFields.map(function (f) {
+              return fields.map(function (f) {
                 return field(f, r);
               });
             }),
@@ -123,10 +128,12 @@
         });
         var table = ui.table({
           id: def.id,
-          title: def.tableTitle,
+          title: typeof def.tableTitle === "function" ? def.tableTitle(c) : def.tableTitle,
           subtitle:
             typeof def.subtitle === "function" ? def.subtitle(c) : def.subtitle,
-          rows: c.rows,
+          rows: def.tableRows ? def.tableRows(c) : c.rows,
+          searchable: def.searchable !== false,
+          headerGroups: def.headerGroups ? def.headerGroups(c) : [],
           searchFields: def.searchFields || [
             "id",
             "productName",
@@ -154,7 +161,7 @@
           },
         });
         return (
-          metrics(m) +
+          (def.before ? def.before(c) : "") + metrics(m) +
           '<div class="report-grid">' +
           def.chart(c) +
           def.side(c) +

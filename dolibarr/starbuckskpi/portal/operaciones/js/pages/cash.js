@@ -9,7 +9,7 @@
       return [
         [
           "Apertura de caja",
-          h.money(s.opening),
+          s.opening == null ? "Sin apertura" : h.money(s.opening),
           "wallet",
           "fondo inicial de efectivo",
         ],
@@ -20,30 +20,34 @@
           "con IGV · selección actual",
         ],
         [
-          "Efectivo esperado",
-          h.moneyFull(s.cashExpected),
+          "Efectivo cobrado",
+          h.moneyFull(s.cashReceipts),
           "banknote",
-          "apertura + cobros en efectivo",
+          "cobros enlazados a facturas",
         ],
         [
           "Diferencia declarada",
-          h.moneyFull(s.difference),
-          s.difference ? "triangle-alert" : "circle-check",
-          "declarado menos esperado",
+          s.hasReconciliation ? h.moneyFull(s.difference) : "Sin arqueo",
+          !s.hasReconciliation ? "clipboard-clock" : (s.difference ? "triangle-alert" : "circle-check"),
+          "requiere apertura y cierre declarado",
         ],
       ];
     },
     chart: function (c) {
       return k.chart(
-        "Esperado frente a declarado",
-        "Comparación por medio de pago · con IGV",
+        "Cobros por medio de pago",
+        "Pagos registrados en Dolibarr · con IGV",
         "cash-chart",
         c.rows.length,
-        '<div class="chart-legend"><span class="legend-key"><span class="legend-dot" style="background:#006241"></span>Esperado</span><span class="legend-key"><span class="legend-dot" style="background:#c8b080"></span>Declarado</span></div>',
+        "",
       );
     },
     side: function (c) {
       var s = c.summary;
+      if (!s.hasReconciliation) return k.panel(
+        "Cuadre pendiente de arqueo", "Sin cierre",
+        "Cobros registrados: " + h.moneyFull(s.receipts),
+        "Los pagos no permiten conocer cuánto efectivo se contó. Registra apertura, ingresos/retiros de caja y cierre declarado antes de calcular un faltante o sobrante.", "clipboard-clock");
       return k.panel(
         "Total declarado al cierre",
         h.moneyFull(s.declared),
@@ -57,38 +61,34 @@
       );
     },
     after: function (c) {
+      var groups = SB.store.group(c.rows, "methodName", "receiptsCents");
       SB.charts.series(
         "cash-chart",
-        c.rows.map(function (r) {
-          return r.methodName;
+        groups.map(function (r) {
+          return r.name;
         }),
         [
           {
-            label: "Esperado",
-            data: c.rows.map(function (r) {
-              return r.expectedCents;
-            }),
-          },
-          {
-            label: "Declarado",
-            backgroundColor: "#c8b080",
-            data: c.rows.map(function (r) {
-              return r.declaredCents;
+            label: "Cobrado",
+            data: groups.map(function (r) {
+              return r.value;
             }),
           },
         ],
         { currency: true },
       );
     },
-    tableTitle: "Arqueo por medio de pago",
+    tableTitle: "Cobros y estado del arqueo",
     subtitle:
-      "Importes del cierre registrado; no se crean cierres ni se infiere un almacén para la caja",
+      "Según fecha del pago; agrupados por almacén de la factura y medio. El almacén no identifica una caja o turno.",
     sortKey: "methodName",
     sortDir: "asc",
     searchFields: ["register", "methodName", "statusLabel"],
     columns: [
       k.col("register", "Caja", k.ref),
+      k.col("warehouseName", "Almacén"),
       k.col("methodName", "Medio"),
+      k.col("paymentCount", "Pagos", h.number, true),
       k.col("openingCents", "Apertura", k.money, true),
       k.col("receiptsCents", "Cobros", k.money, true),
       k.col("expectedCents", "Esperado", k.money, true),
@@ -101,7 +101,7 @@
             '<span class="' +
             (v ? "critical-count" : "") +
             '">' +
-            h.moneyFull(v) +
+            (v == null ? "Sin arqueo" : h.moneyFull(v)) +
             "</span>"
           );
         },
@@ -111,7 +111,9 @@
     ],
     exportFields: [
       ["Caja", "register"],
+      ["Almacén de factura", "warehouseName"],
       ["Medio", "methodName"],
+      ["Pagos distintos", "paymentCount"],
       ["Apertura", "openingCents", k.money],
       ["Cobros", "receiptsCents", k.money],
       ["Esperado", "expectedCents", k.money],
@@ -125,6 +127,8 @@
       ["Referencia", "id", null, true],
       ["Caja", "register"],
       ["Medio de pago", "methodName"],
+      ["Almacén de factura", "warehouseName"],
+      ["Pagos registrados", "paymentRefs"],
       ["Responsable registrado", "responsible"],
       ["Fondo inicial", "openingCents", k.money],
       ["Cobros con IGV", "receiptsCents", k.money],
@@ -137,7 +141,7 @@
       "Se requieren cierres de caja y una relación POS–almacén validada para presentar este reporte.",
     notes: function () {
       return k.note(
-        "Diferencia = declarado − esperado. Un valor negativo indica faltante. El total esperado suma apertura y cobros; la tarjeta no incorpora fondo inicial.",
+        "Se muestran importes de pagos asignados a facturas, según su fecha de cobro. Son registros académicos; no acreditan abonos bancarios. Sin apertura, movimientos de caja y conteo declarado no se calcula diferencia. Una factura con varios almacenes queda sin atribuir si no hay una sede validada.",
       );
     },
   });

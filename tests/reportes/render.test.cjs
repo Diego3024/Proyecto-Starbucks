@@ -54,3 +54,28 @@ test('Product photos preserve product labels as escaped text',()=>{
   assert.match(photo,/alt="Café &quot;especial&quot; &lt;nuevo&gt;"/);
   assert.match(photo,/loading="lazy"/);
 });
+test('Operations date control is a calendar and current stock stays explicitly fixed',()=>{
+  const {c}=templates('operaciones');
+  const html=c.SB.ui.calendar('2026-02-01','ledger','2026-10-30');
+  assert.match(html,/type="date"/);assert.match(html,/aria-label="Fecha de corte"/);assert.doesNotMatch(html,/<select|disabled/);
+  assert.match(c.SB.ui.calendar('2026-10-30','stock','2026-10-30'),/disabled/);
+});
+test('Both SUNAT-style views retain opening, metadata and chronological rows in exports',()=>{
+  for(const mode of ['physical','valued']){
+    const {c,run}=templates('operaciones');let captured,source;
+    const p={id:'1',ref:'SKU-1',name:'Producto <especial>',unit:'ud'};
+    c.SB.data={products:[p]};c.SB.config.warehouses=[{id:'2',name:'Almacén Lima'}];
+    c.SB_BOOTSTRAP.payload.company={name:'Empresa académica',ruc:null};
+    c.SB.ui.table=options=>{captured=options;return '<table></table>';};
+    c.SB.ui.tableRows=()=>captured.rows;c.SB.ui.setExport=f=>{source=f;};
+    run('pages/ledger.js');
+    const rows=c.SB.store.ledger([{id:'M1',date:'2026-01-02',time:'10:00',product:'1',warehouse:'2',value:10,unitCost:2,unit:'ud'}],{date:'2026-01-31',product:'1'});
+    const ctx={page:{id:'ledger'},state:{date:'2026-01-31',warehouse:'2',product:'1',ledgerFormat:mode},rows,summary:c.SB.store.summary('ledger',rows)};
+    const html=c.render(ctx),out=source();
+    assert.match(html,new RegExp(mode==='physical'?'12\\.1':'13\\.1'));assert.match(html,/Promedio ponderado|No aplica/);assert.doesNotMatch(html,/<especial>/);
+    assert.equal(captured.rows[0].isOpening,true);assert.equal(captured.rows.length,2);assert.equal(captured.searchable,false);
+    assert.equal(captured.columns.length,mode==='valued'?15:9);
+    assert.equal(out.rows.length,2);assert.ok(out.metadata.some(r=>r[0]==='RUC'&&r[1]==='Pendiente de registrar'));
+    assert.equal(out.headers.some(h=>h.includes('costo unitario')),mode==='valued');
+  }
+});

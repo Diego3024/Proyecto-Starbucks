@@ -1,6 +1,28 @@
 .operations-filters .filter-control select {
   min-width: 150px;
 }
+.date-control input {
+  min-width: 160px;
+  height: 39px;
+  padding: 0 12px 0 35px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #42564a;
+  font: inherit;
+  font-size: 11px;
+  color-scheme: light;
+}
+.date-control input:focus-visible { outline: 2px solid #006241; outline-offset: 2px; }
+.date-control input:disabled { background: #f2f5f2; opacity: .75; }
+.ledger-heading { padding: 22px; margin-bottom: 22px; }
+.ledger-heading h2 { font-size: 16px; color: #164e31; margin-bottom: 18px; }
+.ledger-heading dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 24px; }
+.ledger-heading dl div { min-width: 0; }
+.ledger-heading dt { font-size: 10px; color: #6c7c70; margin-bottom: 4px; }
+.ledger-heading dd { margin: 0; font-size: 12px; overflow-wrap: anywhere; }
+.ledger-groups th { text-align: center; background: #e4eee6; border-right: 1px solid #c9dacc; }
+@media(max-width:700px) { .ledger-heading dl { grid-template-columns: 1fr; } }
 .provider-badge {
   height: 39px;
   padding: 0 13px;

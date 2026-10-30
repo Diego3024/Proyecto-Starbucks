@@ -41,6 +41,12 @@
       "</select></label>"
     );
   }
+  function calendar(value, page, today) {
+    var fixed = ["stock", "expiry"].includes(page);
+    return '<label class="filter-control date-control">' + h.icon("calendar-days") +
+      '<span class="sr-only">Fecha de corte</span><input id="date-filter" type="date" aria-label="Fecha de corte" value="' + h.escape(value) +
+      '" max="' + h.escape(today) + '"' + (fixed ? ' disabled title="Esta vista muestra el saldo actual"' : '') + ' required></label>';
+  }
   function shell() {
     var nav = SB.config.pages
       .map(function (p) {
@@ -64,23 +70,12 @@
       })
       .join("");
     var filters =
-      choice(
-        "date-filter",
-        "Fecha de corte",
-        "calendar-days",
-        SB.config.dates
-          .slice()
-          .reverse()
-          .map(function (d) {
-            return { id: d, name: h.dateLabel(d) };
-          }),
-        state.date,
-      ) +
+      calendar(state.date, currentPage.id, SB_BOOTSTRAP.meta.today) +
       choice(
         "warehouse-filter",
         "Almacén",
         "warehouse",
-        SB.config.warehouses,
+        currentPage.id === "ledger" ? SB.config.warehouses.filter(w => !["all", "0"].includes(w.id)) : SB.config.warehouses,
         state.warehouse,
       );
     if (currentPage.id === "ledger")
@@ -96,7 +91,7 @@
         ) +
         '<span class="badge provider-badge">' +
         h.icon("calendar-range") +
-        "Mes hasta el corte</span>";
+        "Mes hasta el corte</span>" + choice("ledger-format", "Formato de kárdex", "columns-3", [{id:"physical",name:"12.1 · Unidades físicas"},{id:"valued",name:"13.1 · Valorizado"}], state.ledgerFormat);
     else
       filters += choice(
         "status-filter",
@@ -175,15 +170,23 @@
       ["status", "status-filter"],
       ["product", "product-filter"],
       ["kind", "kind-filter"],
+      ["ledgerFormat", "ledger-format"],
     ].forEach(function (pair) {
       var el = document.getElementById(pair[1]);
       if (el)
         el.addEventListener("change", function () {
+          if (pair[0] === "date" && (!SB.store.validDate(this.value, SB_BOOTSTRAP.meta.today) || !this.checkValidity())) {
+            this.value = state.date;
+            this.reportValidity();
+            return;
+          }
           state[pair[0]] = this.value;
           updateState();
           render();
         });
     });
+    var dateInput = document.getElementById("date-filter");
+    dateInput.addEventListener("click", function () { if (!this.disabled && this.showPicker) { try { this.showPicker(); } catch (e) {} } });
     document
       .getElementById("reset-filters")
       .addEventListener("click", function () {
@@ -254,6 +257,7 @@
       status: "all",
       product: SB.data.ledger.length ? SB.data.ledger[0].product : (SB.data.products.length ? SB.data.products[0].id : ""),
       kind: "all",
+      ledgerFormat: "valued",
     };
   }
   function closeExport() {
@@ -296,6 +300,7 @@
       u.searchParams.set("estado", state.status);
       if (currentPage.id === "ledger")
         u.searchParams.set("producto", state.product);
+      if (currentPage.id === "ledger") u.searchParams.set("formato", state.ledgerFormat);
       if (currentPage.id === "orders") u.searchParams.set("tipo", state.kind);
       history.replaceState(null, "", u);
       SB.refreshLinks(state);
@@ -343,7 +348,7 @@
       s = q.get("estado"),
       p = q.get("producto"),
       k = q.get("tipo");
-    if (SB.config.dates.includes(d)) state.date = d;
+    if (!["stock", "expiry"].includes(id) && SB.store.validDate(d, SB_BOOTSTRAP.meta.today)) state.date = d;
     if (
       SB.config.warehouses.some(function (x) {
         return x.id === w;
@@ -363,6 +368,11 @@
     )
       state.product = p;
     if (["all", "client", "supplier"].includes(k)) state.kind = k;
+    if (["physical", "valued"].includes(q.get("formato"))) state.ledgerFormat = q.get("formato");
+    if (id === "ledger" && ["all", "0"].includes(state.warehouse)) {
+      var movement = SB.data.ledger.find(r => r.product === state.product && !["all", "0"].includes(r.warehouse));
+      state.warehouse = movement ? movement.warehouse : (SB.config.warehouses.find(w => !["all", "0"].includes(w.id)) || {id:"0"}).id;
+    }
     SB.charts.init();
     document.addEventListener("click", function (e) {
       if (!e.target.closest(".export-control")) closeExport();
@@ -644,7 +654,7 @@
     t.page = Math.min(t.page, pages);
     var start = (t.page - 1) * t.pageSize;
     t.element.querySelector("thead").innerHTML =
-      "<tr>" +
+      ((t.headerGroups || []).length ? '<tr class="ledger-groups">' + t.headerGroups.map(g => '<th scope="colgroup" colspan="' + g.span + '">' + h.escape(g.label) + '</th>').join("") + '</tr>' : "") + "<tr>" +
       t.columns
         .map(function (c) {
           return (
@@ -776,6 +786,7 @@
   SB.ui = {
     mount: mount,
     icons: icons,
+    calendar: calendar,
     kpi: kpi,
     cardHeader: cardHeader,
     table: table,

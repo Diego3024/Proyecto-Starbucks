@@ -98,6 +98,28 @@ function sb_portal_sales($db, $entity, $products)
     }
     return array('sales'=>$sales,'customers'=>$customers);
 }
+function sb_portal_cobros($db,$entity,$warehouseNames)
+{
+    $p=MAIN_DB_PREFIX;$cohort=sb_portal_table($db,'sbpe_venta')&&sb_portal_table($db,'sbpe_sede');
+    $join=$cohort ? ' LEFT JOIN sbpe_venta v ON v.fk_facture=f.rowid LEFT JOIN sbpe_sede s ON s.id=v.sede_id AND s.entity=f.entity' : '';
+    $warehouse=$cohort ? 'COALESCE(s.fk_entrepot,w.warehouse,0)' : 'COALESCE(w.warehouse,0)';
+    $rows=sb_portal_rows($db,"SELECT pf.rowid,cp.rowid payment_id,cp.ref payment_ref,cp.datep,pf.amount,pm.code method_code,f.ref invoice_ref,$warehouse warehouse
+        FROM {$p}paiement_facture pf JOIN {$p}paiement cp ON cp.rowid=pf.fk_paiement AND cp.entity=$entity
+        JOIN {$p}facture f ON f.rowid=pf.fk_facture AND f.entity=cp.entity LEFT JOIN {$p}c_paiement pm ON pm.id=cp.fk_paiement
+        LEFT JOIN (SELECT fk_facture,CASE WHEN COUNT(DISTINCT NULLIF(fk_warehouse,0))=1 AND COUNT(*)=COUNT(NULLIF(fk_warehouse,0)) THEN MIN(fk_warehouse) ELSE NULL END warehouse FROM {$p}facturedet GROUP BY fk_facture) w ON w.fk_facture=f.rowid $join
+        WHERE f.entity=$entity AND f.fk_statut IN (1,2) AND f.type=0 ORDER BY cp.datep,pf.rowid");
+    $methods=array('LIQ'=>array('cash','Efectivo'),'CB'=>array('card','Tarjeta'),'VIR'=>array('transfer','Transferencia'),'CHQ'=>array('cheque','Cheque'));
+    $groups=array();
+    foreach($rows as$r){
+        $date=substr($r['datep'],0,10);$wh=(string)$r['warehouse'];$code=$r['method_code']?:'OTHER';$key=$date.'-'.$wh.'-'.$code;
+        if(!isset($groups[$key]))$groups[$key]=array('id'=>'COB-'.$key,'date'=>$date,'warehouse'=>$wh,'warehouseName'=>$warehouseNames[$wh]??'Sin almacén asignado',
+            'register'=>'Sin caja asignada','method'=>$methods[$code][0]??strtolower($code),'methodName'=>$methods[$code][1]??$code,'receiptsCents'=>0,
+            'openingCents'=>null,'expectedCents'=>null,'declaredCents'=>null,'differenceCents'=>null,'status'=>'unreconciled','statusLabel'=>'Sin arqueo','closedAt'=>null,'responsible'=>'Sin cierre registrado','payments'=>array(),'invoices'=>array());
+        $groups[$key]['receiptsCents']+=sb_portal_cents($r['amount']);$groups[$key]['payments'][(string)$r['payment_id']]=$r['payment_ref'];$groups[$key]['invoices'][$r['invoice_ref']]=true;
+    }
+    foreach($groups as&$g){$g['paymentCount']=count($g['payments']);$g['invoiceCount']=count($g['invoices']);$g['paymentRefs']=implode(', ',array_values($g['payments']));unset($g['payments'],$g['invoices']);}unset($g);
+    return array_values($groups);
+}
 function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
 {
     $p = MAIN_DB_PREFIX; $products = $catalog['products'];
@@ -107,6 +129,7 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
     foreach ($warehouseRows as $r) { $warehouseNames[(string)$r['rowid']]=$r['ref'].($r['lieu'] ? ' · '.$r['lieu'] : ''); $warehouses[]=array('id'=>(string)$r['rowid'],'name'=>$warehouseNames[(string)$r['rowid']]); }
     $data = array('products'=>array_values($products),'sales'=>array(),'cash'=>array(),'stock'=>array(),'ledger'=>array(),'inventory'=>array(),'orders'=>array(),'expiry'=>array());
     $dates = array($today=>true);
+    $data['cash']=sb_portal_cobros($db,$entity,$warehouseNames);foreach($data['cash']as$r)$dates[$r['date']]=true;
     foreach ($sales as $r) {
         $product = $products[$r['productId']] ?? null;
         $data['sales'][] = array_merge($r,array('id'=>$r['id'].'-'.$r['lineId'],'invoiceId'=>$r['id'],'warehouseName'=>$warehouseNames[$r['warehouse']] ?? 'Sin almacén asignado',
@@ -129,8 +152,13 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
             'warehouseName'=>$warehouseNames[(string)$r['warehouse']],'product'=>$product['id'],'productName'=>$product['name'],'unit'=>$product['unit'],
             'quantity'=>(float)$r['quantity'],'minimum'=>(float)$r['minimum'],'target'=>(float)$r['target'],'costCents'=>$product['costCents']);
     }
-    $movements = sb_portal_rows($db, "SELECT m.rowid,m.datem,m.fk_product,m.fk_entrepot,m.value,m.type_mouvement,m.label,m.inventorycode,m.fk_origin,m.origintype
+    $movements = sb_portal_rows($db, "SELECT m.rowid,m.datem,m.fk_product,m.fk_entrepot,m.value,m.price,m.type_mouvement,m.label,m.inventorycode,m.fk_origin,m.origintype,
+        CASE WHEN m.origintype IN ('shipping','expedition') THEN sh.ref WHEN m.origintype='reception' THEN re.ref WHEN m.origintype='inventory' THEN inv.ref WHEN m.origintype='facture' THEN f.ref ELSE NULL END document_ref
         FROM {$p}stock_mouvement m JOIN {$p}product p ON p.rowid=m.fk_product JOIN {$p}entrepot e ON e.rowid=m.fk_entrepot
+        LEFT JOIN {$p}expedition sh ON sh.rowid=m.fk_origin AND sh.entity=$entity AND m.origintype IN ('shipping','expedition')
+        LEFT JOIN {$p}reception re ON re.rowid=m.fk_origin AND re.entity=$entity AND m.origintype='reception'
+        LEFT JOIN {$p}inventory inv ON inv.rowid=m.fk_origin AND inv.entity=$entity AND m.origintype='inventory'
+        LEFT JOIN {$p}facture f ON f.rowid=m.fk_origin AND f.entity=$entity AND m.origintype='facture'
         WHERE p.entity=$entity AND e.entity=$entity ORDER BY m.datem,m.rowid");
     foreach ($movements as $r) {
         $product = $products[(string)$r['fk_product']] ?? null; if (!$product) continue;
@@ -140,7 +168,10 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
             'product'=>$product['id'],'productName'=>$product['name'],'unit'=>$product['unit'],'value'=>$value,'opening'=>0,
             'status'=>$r['inventorycode'] ? 'adjustment' : ($value>=0 ? 'entry' : 'exit'),
             'statusLabel'=>$r['inventorycode'] ? 'Ajuste' : ($value>=0 ? 'Entrada' : 'Salida'),
-            'reference'=>$r['inventorycode'] ?: ($r['origintype'] ? $r['origintype'].' #'.$r['fk_origin'] : 'Movimiento #'.$r['rowid']), 'label'=>$r['label']);
+            'reference'=>$r['document_ref'] ?: ($r['inventorycode'] ?: ($r['origintype'] ? $r['origintype'].' #'.$r['fk_origin'] : 'Movimiento #'.$r['rowid'])), 'label'=>$r['label'],
+            'unitCost'=>(float)$r['price']>0?(float)$r['price']:null,'documentType'=>'Interno','documentSeries'=>null,'documentNumber'=>$r['document_ref']?:null,
+            'operationCode'=>in_array($r['origintype'],array('shipping','expedition','facture'),true)&&$value<0?'01':($r['origintype']==='reception'&&$value>0?'02':'99'),
+            'operationName'=>in_array($r['origintype'],array('shipping','expedition','facture'),true)&&$value<0?'Venta':($r['origintype']==='reception'&&$value>0?'Compra':'Otros / ajuste'));
     }
     $batches = sb_portal_rows($db, "SELECT b.rowid,b.batch,b.qty,b.eatby,b.sellby,ps.fk_product,ps.fk_entrepot FROM {$p}product_batch b
         JOIN {$p}product_stock ps ON ps.rowid=b.fk_product_stock JOIN {$p}product p ON p.rowid=ps.fk_product JOIN {$p}entrepot e ON e.rowid=ps.fk_entrepot
@@ -180,7 +211,9 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
     foreach($orders as $r) sb_portal_order_row($data,$r,$products,$warehouseNames,'supplier');
     $dateKeys=array_keys($dates);sort($dateKeys);
     $cashRecords=sb_portal_table($db,$p.'pos_cash_fence') ? (int)sb_portal_rows($db,"SELECT COUNT(*) n FROM {$p}pos_cash_fence WHERE entity=$entity AND status>0")[0]['n'] : 0;
-    return array('data'=>$data,'warehouses'=>$warehouses,'dates'=>$dateKeys,'cashRecords'=>$cashRecords);
+    global $mysoc;
+    return array('data'=>$data,'warehouses'=>$warehouses,'dates'=>$dateKeys,'cashRecords'=>$cashRecords,
+        'company'=>array('name'=>isset($mysoc)?($mysoc->name??'No registrado'):'No registrado','ruc'=>isset($mysoc)?($mysoc->idprof1??null):null));
 }
 function sb_portal_order_row(&$data,$r,$products,$warehouseNames,$kind)
 {

@@ -53,6 +53,38 @@
       return a + (r[key] || 0);
     }, 0);
   }
+  function validDate(value, max) {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    var d = new Date(value + "T12:00:00Z");
+    return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value && (!max || value <= max);
+  }
+  function ledger(rows, state) {
+    var first = state.date.slice(0, 7) + "-01", quantity = 0, value = 0;
+    var opening = 0, openingValue = 0;
+    var ordered = rows.filter(r => r.product === state.product && r.date <= state.date)
+      .slice().sort((a,b) => (a.date+a.time+a.id).localeCompare(b.date+b.time+b.id));
+    var result = [];
+    ordered.forEach(function (r) {
+      var entry = Math.max(0, r.value), exit = Math.max(0, -r.value), before = quantity;
+      var entryCost = entry && r.unitCost != null ? r.unitCost : null;
+      var exitCost = exit && before > 0 && value != null ? value / (100 * before) : null;
+      var entryValue = entry ? (entryCost == null ? null : Math.round(entry * entryCost * 100)) : 0;
+      var exitValue = exit ? (exitCost == null ? null : Math.round(exit * exitCost * 100)) : 0;
+      if (entry) value = value == null || entryValue == null ? null : value + entryValue;
+      if (exit) value = value == null || exitValue == null ? null : value - exitValue;
+      quantity += r.value;
+      if (Math.abs(quantity) < 1e-9) { quantity = 0; value = 0; }
+      if (quantity < 0) value = null;
+      if (r.date < first) { opening = quantity; openingValue = value; return; }
+      result.push(Object.assign({}, r, { entry:entry, exit:exit, opening:opening, balance:quantity,
+        entryUnitCost:entryCost, exitUnitCost:exitCost, entryValueCents:entryValue, exitValueCents:exitValue,
+        balanceUnitCost:quantity > 0 && value != null ? value/(100*quantity) : (quantity===0 ? 0 : null),
+        balanceValueCents:value, sequence:result.length+1 }));
+    });
+    result.opening = opening; result.openingValueCents = openingValue;
+    result.closingValueCents = value;
+    return result;
+  }
   function query(id, state, unfiltered) {
     var rows = SB.data[id].filter(function (r) {
       return state.warehouse === "all" || r.warehouse === state.warehouse;
@@ -62,13 +94,7 @@
         return r.date === state.date;
       });
     if (id === "ledger") {
-      rows = rows.filter(r => r.product === state.product);
-      const first = state.date.slice(0, 7) + "-01";
-      const opening = rows.filter(r => r.date < first).reduce((sum,r) => sum + r.value,0);
-      rows = rows.filter(r => r.date >= first && r.date <= state.date).sort((a,b) => (a.date+a.time+a.id).localeCompare(b.date+b.time+b.id));
-      let balance = opening;
-      rows = rows.map(r => { balance += r.value; return Object.assign({},r,{opening:opening,balance:balance,entry:Math.max(0,r.value),exit:Math.max(0,-r.value)}); });
-      rows.opening = opening;
+      rows = ledger(rows, state);
     }
     if (id === "inventory") {
       rows = rows.filter(function (r) {
@@ -167,17 +193,16 @@
       s.ticket = s.tickets ? Math.round(s.net / s.tickets) : 0;
     }
     if (id === "cash") {
-      s.opening = sum(rows, "openingCents");
       s.receipts = sum(rows, "receiptsCents");
-      s.expected = sum(rows, "expectedCents");
-      s.declared = sum(rows, "declaredCents");
-      s.difference = sum(rows, "differenceCents");
-      s.cashExpected = sum(
+      s.cashReceipts = sum(
         rows.filter(function (r) {
           return r.method === "cash";
         }),
-        "expectedCents",
+        "receiptsCents",
       );
+      s.hasReconciliation = rows.length > 0 && rows.every(r => ["openingCents", "expectedCents", "declaredCents", "differenceCents"].every(k => r[k] != null));
+      ["opening", "expected", "declared", "difference"].forEach(k => { s[k] = s.hasReconciliation ? sum(rows, k + "Cents") : null; });
+      s.cashExpected = s.hasReconciliation ? sum(rows.filter(r => r.method === "cash"), "expectedCents") : null;
     }
     if (id === "stock") {
       s.low = rows.filter(function (r) {
@@ -196,6 +221,10 @@
       s.entries = sum(rows, "entry");
       s.exits = sum(rows, "exit");
       s.closing = s.opening + s.entries - s.exits;
+      s.openingValueCents = rows.openingValueCents == null ? null : rows.openingValueCents;
+      s.closingValueCents = rows.closingValueCents == null ? null : rows.closingValueCents;
+      s.entryValueCents = rows.some(r => r.entry && r.entryValueCents == null) ? null : sum(rows, "entryValueCents");
+      s.exitValueCents = rows.some(r => r.exit && r.exitValueCents == null) ? null : sum(rows, "exitValueCents");
     }
     if (id === "inventory") {
       s.differences = rows.filter(function (r) {
@@ -242,5 +271,5 @@
       return { name: k, value: map[k] };
     });
   }
-  SB.store = { query: query, summary: summary, sum: sum, group: group };
+  SB.store = { query: query, summary: summary, sum: sum, group: group, validDate: validDate, ledger: ledger };
 })();

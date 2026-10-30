@@ -28,13 +28,14 @@ SB.config = {
     {
       id: "cash",
       file: "pages/caja.html",
-      title: "Cuadre de caja",
+      title: "Cobros y cuadre de caja",
       shortTitle: "Cuadre de caja",
       icon: "wallet",
       description:
-        "Compara el importe esperado con lo declarado al cierre y localiza diferencias.",
+        "Consulta los cobros de la jornada y verifica si existe un arqueo para conciliar la caja.",
       statusLabel: "Situación",
       statuses: [
+        { id: "unreconciled", name: "Sin arqueo" },
         {
           id: "ok",
           name: "Sin diferencia",
@@ -72,11 +73,11 @@ SB.config = {
     {
       id: "ledger",
       file: "pages/kardex.html",
-      title: "Kárdex de productos",
+      title: "Kárdex físico y valorizado",
       shortTitle: "Kárdex",
       icon: "arrow-left-right",
       description:
-        "Sigue las entradas, salidas y ajustes del mes hasta la fecha de corte.",
+        "Consulta las vistas 12.1 y 13.1 por producto y almacén, desde el saldo inicial hasta el corte.",
       statusLabel: "",
       statuses: [],
     },

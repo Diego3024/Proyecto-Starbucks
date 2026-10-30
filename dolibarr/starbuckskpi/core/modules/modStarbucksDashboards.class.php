@@ -16,7 +16,7 @@ class modStarbucksDashboards extends DolibarrModules
         $this->module_position = '95';
         $this->name = 'StarbucksDashboards';
         $this->description = 'Portal de reportes conectado a Dolibarr: Alta dirección, Área operativa y Área técnica';
-        $this->version = '2.1.0';
+        $this->version = '2.2.0';
         $this->const_name = 'MAIN_MODULE_STARBUCKSDASHBOARDS';
         $this->picto = 'chart-bar';
         $this->dirs = array();

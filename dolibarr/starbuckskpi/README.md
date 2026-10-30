@@ -1,6 +1,16 @@
 # Portal de reportes para Dolibarr
 
-Versión **2.1.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
+Versión **2.2.0 · 30/10/2026**. `reportes.php` reemplaza la interfaz anterior de 23 reportes por los tres diseños proporcionados por el equipo. Sus cifras proceden de la instalación actual; los generadores de los diseños no se incluyen.
+
+### Área operativa: calendario, cobros y kárdex
+
+- La fecha se elige con calendario, incluidos días sin movimientos. Stock y lotes mantienen la fecha actual de consulta, visible y bloqueada, porque esas fuentes son saldos actuales.
+- Cobros y cuadre muestra pagos asignados a facturas normales válidas, por fecha de pago, almacén de factura y medio. Un pago repartido entre varias facturas suma sólo cada importe asignado. No identifica el almacén como caja ni genera aperturas o cierres. Sin arqueo no hay diferencia calculada; anticipos sin asignar y notas de crédito quedan fuera de esta vista.
+- Kárdex ofrece las vistas de consulta 12.1 (física) y 13.1 (valorizada), por un producto y un almacén. Incluye encabezado, saldo inicial, documento interno, operación, entradas, salidas y saldo final. Conserva la secuencia cronológica y exporta el saldo inicial junto con el detalle completo.
+- La valoración de consulta usa promedio ponderado móvil: entradas al costo registrado y salidas al promedio existente. Los importes se calculan en céntimos; un costo histórico desconocido queda sin medición hasta agotar ese saldo. El precio de venta o el costo actual no sustituyen un costo histórico ausente.
+- Los campos tributarios pendientes no se inventan: tipo de existencia, código de unidad, tipo/serie de comprobante. Las referencias internas y los códigos de operación sugeridos son académicos. Estos PDF/CSV no son archivos PLE ni acreditan cumplimiento tributario.
+
+Referencia de diseño: [SUNAT, formatos 12.1 y 13.1, R.S. 234-2006](https://www.sunat.gob.pe/legislacion/superin/2006/234.htm). Una presentación electrónica requiere además datos y validaciones propios del [PLE](https://www.sunat.gob.pe/orientacion/librosRegistros-Electronicos/ayuda/inicial.html).
 
 | Área | Vistas |
 | --- | --- |
@@ -31,7 +41,7 @@ Para instalarlas, repetir con `--apply /ruta/de/respaldo-fuera-de-web`, usando u
 - Inventario: último día de conteos finalizados (`status=2`) hasta el corte. Lotes: saldo positivo actual y fecha `eatby`; conserva `sellby` por separado. No cambia existencias ni regulariza diferencias.
 - Área técnica: tablas actuales de `demomercadopago`. Entorno de cada operación; correos enmascarados y errores resumidos. Consistencia solo evalúa operaciones pagadas o con error de sincronización, comparando factura válida y pago asignado en la misma moneda. No cubre pagos parciales, anticipos ni notas de crédito.
 
-**Datos ausentes:** esta VM no tiene cierres de caja, inventarios finalizados ni operaciones de Mercado Pago. Se informa su ausencia; no se interpreta como conciliación correcta. Caja queda sin importes hasta validar la relación POS–almacén y la semántica del cierre. Culqi no está instalado y no se simula. Las facturas académicas actuales están pendientes de cobro. No se cobra, reintenta, envía correo ni llama a pasarelas.
+**Disponibilidad de fuentes:** la VM de equipo tiene cobros e inventarios de la carga académica de enero. Sus cobros nativos se muestran aunque no exista un cierre de caja; los importes de apertura, declarado y diferencia quedan sin medición. Las facturas pendientes no se consideran cobros. No hay operaciones de Mercado Pago ni Culqi instalado. Una fuente vacía se informa como tal, sin interpretarla como conciliación correcta. El portal no cobra, reintenta, envía correo ni llama a pasarelas.
 
 El adaptador rechaza una fuente que supere 50.000 filas en lugar de mostrar totales truncados; requerirá paginación del servidor para volúmenes mayores. Verificado en Dolibarr 24.0.1, PHP 8.3 y MariaDB 10.11 de Ubuntu. No se modifica el núcleo del ERP, la tienda ni Vercel.
 
