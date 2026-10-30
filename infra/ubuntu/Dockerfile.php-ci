@@ -1,0 +1,9 @@
+# Exact official base used by the existing starbucks-erp image (PHP 8.3.36 / Apache 2.4.69).
+FROM php@sha256:11093ce0630a495ce9436647d2939b5ca44b411d2a04917afe8b2d051ae2d2ed
+RUN apt-get update && apt-get install -y --no-install-recommends libicu-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev libzip-dev libxml2-dev libonig-dev \
+ && docker-php-ext-configure gd --with-freetype --with-jpeg \
+ && docker-php-ext-install -j4 mysqli pdo_mysql intl gd zip bcmath mbstring soap \
+ && a2enmod rewrite \
+ && rm -rf /var/lib/apt/lists/*
+RUN printf 'date.timezone=America/Lima\nmemory_limit=512M\nupload_max_filesize=32M\npost_max_size=40M\n' > /usr/local/etc/php/conf.d/dolibarr.ini
+WORKDIR /workspace

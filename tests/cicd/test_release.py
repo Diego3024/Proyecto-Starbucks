@@ -65,6 +65,9 @@ class ReleaseTests(unittest.TestCase):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text('candidate')
         (self.source / '.env.local').write_text('DO_NOT_PACKAGE=secret')
+        versions = self.source / 'infra/ubuntu/versions.json'
+        versions.parent.mkdir(parents=True)
+        versions.write_text((ROOT / 'infra/ubuntu/versions.json').read_text())
         self.archive = self.base / 'release.tar.gz'
 
     def tearDown(self):
@@ -101,6 +104,23 @@ class ReleaseTests(unittest.TestCase):
         self.make_package()
         with self.assertRaises(ValueError):
             deployer.unpack(self.archive, self.target(), 'b' * 40)
+
+    def test_refuses_runtime_version_mismatch(self):
+        expected = json.loads((ROOT / 'infra/ubuntu/versions.json').read_text())
+        config = {'erp_container': 'erp', 'db_container': 'db'}
+        def output(args, **kwargs):
+            if 'apache2' in args:
+                return 'Server version: Apache/' + expected['apache']
+            if 'mariadb' in args:
+                return 'mariadb Ver 15.1 Distrib ' + expected['mariadb'] + '-MariaDB'
+            if args[0] == '/usr/local/bin/node':
+                return 'v' + expected['node']
+            if 'echo PHP_VERSION;' in args:
+                return '8.2.0'
+            return expected['dolibarr']
+        with patch.object(deployer.subprocess, 'check_output', side_effect=output), patch.object(Path, 'read_text', return_value='ID=ubuntu\nVERSION_ID="20.04"\n'):
+            with self.assertRaisesRegex(ValueError, 'php: esperado'):
+                deployer.Operations(config).validate_runtime(expected)
 
     def test_refuses_traversal_and_tar_links(self):
         for name, kind in (('../outside', tarfile.REGTYPE), ('.output/link', tarfile.SYMTYPE)):

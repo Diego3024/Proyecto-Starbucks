@@ -6,7 +6,20 @@ El despliegue empieza **desactivado**. Este PR no registra un runner ni modifica
 
 ## Qué comprueba cada Pull Request
 
-El trabajo `Verificar proyecto` corre en una máquina de GitHub con Node 24 y PHP 8.3. Instala las dependencias fijadas, comprueba TypeScript y sintaxis PHP, ejecuta los validadores de pagos sin cobrar, prueba integridad/recuperación del despliegue y compila el servidor Node. También comprueba que puede empaquetarlo sin `.env`, claves del worker ni `conf.php`.
+El trabajo `Verificar proyecto` usa una máquina de GitHub Ubuntu 24.04 para organizar contenedores. La aplicación se compila y sus pruebas Python se ejecutan **dentro de Ubuntu 20.04 con Node 24.22.2**, como en la VM. Las pruebas PHP corren en la misma base oficial PHP/Apache usada por el contenedor local, con las mismas extensiones. Las imágenes base se fijan por digest y el binario Node por versión y checksum. Instala las dependencias fijadas, comprueba TypeScript y sintaxis PHP, ejecuta los validadores de pagos sin cobrar, prueba integridad/recuperación y compila el servidor. También comprueba que puede empaquetarlo sin `.env`, claves del worker ni `conf.php`.
+
+Las versiones declaradas en `infra/ubuntu/versions.json` son:
+
+| Componente | Versión de la VM y objetivo del despliegue |
+|---|---|
+| Ubuntu anfitrión / entorno de compilación Node | 20.04 LTS (la VM instalada es 20.04.6) |
+| Node | 24.22.2, también fijado en `.nvmrc` |
+| PHP | 8.3.36 dentro de Docker |
+| Apache | 2.4.69 dentro del mismo contenedor PHP |
+| MariaDB | 10.11.19 dentro de Docker |
+| Dolibarr | 24.0.1 |
+
+Antes de tocar código, Ubuntu comprueba que sus seis versiones coinciden con el manifiesto del paquete. Si alguna difiere, se detiene el despliegue para revisar la actualización. CI verifica también la imagen exacta de MariaDB; no inicia una base operativa ni importa la cohorte. El núcleo Dolibarr existente se comprueba en la VM, no se reinstala desde CI. Esto reproduce versiones de ejecución y la serie Ubuntu; no clona el kernel, el motor Docker ni todos los paquetes del anfitrión GitHub.
 
 Los Pull Requests nunca ejecutan trabajos en la VM. El despliegue solo se admite desde `main`, después de las pruebas y con `UBUNTU_DEPLOY_ENABLED=true`. Una ejecución manual también exige seleccionar `main`. Las Actions externas están fijadas a commits concretos.
 
@@ -53,7 +66,7 @@ Después se sustituye la compilación y las carpetas de ambos módulos y se rein
 
 El checkout de desarrollo queda intacto. El código que sirve la VM puede ser más reciente que el `git log` de ese checkout: la versión instalada se registra en `/opt/starbucks/deploy/current.json`, con su commit y respaldo. Los cambios del desplegador privilegiado requieren revisión e instalación explícita mediante `install_deployer.py --update` con los mismos parámetros; no se actualiza a sí mismo desde Actions.
 
-Cambios de esquema, módulos nativos, núcleo Dolibarr, extensiones PHP o versión mayor de Node requieren una intervención aparte. Si el nuevo código depende de una migración SQL, documentarla y coordinarla antes del despliegue; este flujo no aplica migraciones por su cuenta. Archivos manuales dentro de los dos módulos personalizados, salvo la clave indicada, deben revisarse antes del primer despliegue porque se reemplaza el código de esas carpetas.
+Cambios de esquema, módulos nativos, núcleo Dolibarr, extensiones PHP o versiones de ejecución requieren una intervención aparte. Al actualizar Node/PHP/Apache/MariaDB/Dolibarr/Ubuntu, actualizar también `versions.json`, `.nvmrc` y las imágenes/checksums correspondientes mediante revisión; de lo contrario, el despliegue se detiene. Si el nuevo código depende de una migración SQL, documentarla y coordinarla antes del despliegue; este flujo no aplica migraciones por su cuenta. Archivos manuales dentro de los dos módulos personalizados, salvo la clave indicada, deben revisarse antes del primer despliegue porque se reemplaza el código de esas carpetas.
 
 ## Operación y recuperación
 
@@ -69,7 +82,7 @@ Una caída de conexión o un corte eléctrico no garantiza ejecutar el recuperad
 
 ## Comprobaciones locales
 
-En Linux con Node 24 y PHP 8.3:
+En Linux con Node 24.22.2 y PHP 8.3.36:
 
 ```bash
 npm ci

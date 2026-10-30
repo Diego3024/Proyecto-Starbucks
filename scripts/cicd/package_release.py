@@ -33,7 +33,8 @@ def package(root, sha, output):
             if path.is_file():
                 files[rel.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
     output.parent.mkdir(parents=True, exist_ok=True)
-    manifest = json.dumps({'schema': 1, 'commit': sha, 'files': files}, sort_keys=True).encode()
+    runtime = json.loads((root / 'infra/ubuntu/versions.json').read_text())
+    manifest = json.dumps({'schema': 1, 'commit': sha, 'runtime': runtime, 'files': files}, sort_keys=True).encode()
     import io
     with tarfile.open(output, 'w:gz') as archive:
         for rel in sorted(files):

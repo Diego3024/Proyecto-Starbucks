@@ -44,6 +44,8 @@ def unpack(archive, target, sha):
     manifest = json.loads((target / 'release.json').read_text())
     if manifest.get('schema') != 1 or manifest.get('commit') != sha:
         raise ValueError('El paquete no corresponde al commit solicitado.')
+    if set(manifest.get('runtime', {})) != {'ubuntu', 'node', 'php', 'apache', 'mariadb', 'dolibarr'}:
+        raise ValueError('Falta la declaración de versiones del servidor.')
     if set(manifest.get('files', {})) != seen - {'release.json'}:
         raise ValueError('Inventario del paquete inconsistente.')
     for name, digest in manifest['files'].items():
@@ -63,6 +65,8 @@ class Operations:
         return subprocess.run(args, check=True, timeout=180, **kwargs)
 
     def validate(self, stage):
+        expected = json.loads((stage / 'release.json').read_text())['runtime']
+        self.validate_runtime(expected)
         # php -l parses files without executing candidate code or loading credentials.
         container = self.config['erp_container']
         temp = subprocess.check_output(['docker', 'exec', container, 'mktemp', '-d', '/tmp/starbucks-lint.XXXXXXXX'], text=True, timeout=30).strip()
@@ -74,6 +78,22 @@ class Operations:
                          'find "$1" -name "*.php" -print0 | xargs -0 -n1 php -l', 'lint', temp, stdout=subprocess.DEVNULL)
         finally:
             self.command('docker', 'exec', container, 'rm', '-rf', '--', temp)
+
+    def validate_runtime(self, expected):
+        def output(*args):
+            return subprocess.check_output(args, text=True, timeout=30).strip()
+        release = Path('/etc/os-release').read_text()
+        ubuntu = re.search(r'^VERSION_ID="([^"]+)"', release, re.M)
+        apache = re.search(r'Apache/([0-9.]+)', output('docker', 'exec', self.config['erp_container'], 'apache2', '-v'))
+        maria = re.search(r'Distrib ([0-9.]+)-MariaDB', output('docker', 'exec', self.config['db_container'], 'mariadb', '--version'))
+        core = output('docker', 'exec', self.config['erp_container'], 'php', '-r', 'require "/var/www/dolibarr/htdocs/version.inc.php"; echo DOL_VERSION;')
+        actual = {'ubuntu': ubuntu.group(1) if ubuntu and re.search(r'^ID=ubuntu$', release, re.M) else '',
+                  'node': output('/usr/local/bin/node', '--version').lstrip('v'),
+                  'php': output('docker', 'exec', self.config['erp_container'], 'php', '-r', 'echo PHP_VERSION;'),
+                  'apache': apache.group(1) if apache else '', 'mariadb': maria.group(1) if maria else '', 'dolibarr': core}
+        if actual != expected:
+            mismatch = [name + ': esperado ' + str(expected.get(name)) + ', actual ' + str(value) for name, value in actual.items() if value != expected.get(name)]
+            raise ValueError('Versiones distintas; no se despliega. ' + '; '.join(mismatch))
 
     def backup(self, folder):
         # Credentials are read inside the database container, never passed to GitHub.
