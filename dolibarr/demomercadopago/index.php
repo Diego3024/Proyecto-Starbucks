@@ -57,7 +57,13 @@ function mp_form($action,$id=0) {print '<form method="post"><input type="hidden"
 llxHeader('','Caja Mercado Pago');
 print '<style>.mp-wrap{max-width:1100px;margin:20px auto}.mp-hero{background:#15472f;color:white;padding:24px;border-radius:12px}.mp-hero h1{margin:0 0 8px}.mp-card{background:white;border:1px solid #d9e3dd;padding:20px;border-radius:10px;margin:16px 0}.mp-card h2{margin-top:0}.mp-card label{display:block;margin:12px 0 4px}.mp-card input,.mp-card select{padding:9px;width:100%;box-sizing:border-box}.mp-card button,.mp-btn{background:#176c47;color:white;border:0;border-radius:6px;padding:10px 16px;display:inline-block;margin:12px 8px 0 0;cursor:pointer;text-decoration:none}.mp-note{background:#fff3d1;padding:13px;margin:16px 0;border-radius:8px}.mp-error{background:#fbe4e4;padding:12px}.mp-ok{background:#ddf5e6;padding:12px}.mp-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.mp-card table{width:100%;border-collapse:collapse}.mp-card td,.mp-card th{text-align:left;padding:9px;border-bottom:1px solid #dde5df}.mp-small{color:#59665e;font-size:13px}@media(max-width:800px){.mp-grid{display:block}}</style>';
 print '<div class="mp-wrap"><div class="mp-hero"><h1>Caja Mercado Pago</h1><div>Yape de prueba · pedido · factura interna · pago · inventario · boleta PDF</div></div>';
-print '<div class="mp-note">Entorno académico. Los pagos TEST no mueven dinero. La boleta PDF no tiene validez tributaria. WhatsApp está pendiente de configuración.</div>';
+// Origen según el entorno registrado: nunca rotular un cobro real como prueba ni una simulación como pago.
+function mp_origen_venta($v): string {
+  if (strpos((string)$v->charge_id,'SIM-')===0) return 'Simulación local (sin cobro)';
+  if (!$v->provider_id) return 'Sin pago';
+  return ($v->environment??'')==='production' ? 'Mercado Pago · producción (cobro real)' : 'Mercado Pago TEST (sin dinero)';
+}
+print '<div class="mp-note">Entorno académico. Los pagos TEST y las simulaciones no mueven dinero; los pedidos con origen «producción (cobro real)» sí son cobros reales con Yape. La boleta PDF no tiene validez tributaria. WhatsApp está pendiente de configuración.</div>';
 if ($error) print '<p class="mp-error">'.mp_h($error).'</p>';
 print '<p><strong>Conexión:</strong> '.($configured?'Credenciales TEST guardadas; falta validar con una operación.':'Pendiente de Public Key y Access Token de pruebas.').'</p>';
 if ($sale) {
@@ -67,7 +73,7 @@ if ($sale) {
  print '<p><a href="'.DOL_URL_ROOT.'/commande/card.php?id='.(int)$sale->fk_commande.'">Abrir pedido Dolibarr</a></p>';
  if ($sale->status==='paid') {
   print '<p class="mp-ok">Pedido cerrado y facturado · factura interna pagada · stock '.mp_h($sale->stock_before).' → '.mp_h($sale->stock_after).' · PDF generado</p>';
-  print '<p><strong>Origen:</strong> '.(strpos((string)$sale->charge_id,'SIM-')===0?'Simulación local, sin contacto con Mercado Pago.':'Mercado Pago TEST, verificado por el servidor.').'</p>';
+  print '<p><strong>Origen:</strong> '.mp_h(mp_origen_venta($sale)).($sale->provider_id?', verificado por el servidor.':'.').'</p>';
   // Dolibarr's CSRF protection rejects GET requests with an action parameter.
   // Submit the read-only PDF action as POST with the current token instead.
   mp_form('pdf',$id);print '<button class="mp-btn" formtarget="_blank">Abrir boleta PDF</button></form><a class="mp-btn" href="'.DOL_URL_ROOT.'/compta/facture/card.php?facid='.(int)$sale->fk_facture.'">Ver factura pagada</a>';
@@ -105,5 +111,5 @@ if($user->admin){
 }
 print '</div><div class="mp-card"><h2>Historial de pedidos</h2><table><tr><th>Pedido</th><th>Total</th><th>Estado</th><th>Origen</th></tr>';
 $r=mp_query($db,'SELECT s.*,c.ref order_ref FROM '.MAIN_DB_PREFIX.'demomercadopago_sale s JOIN '.MAIN_DB_PREFIX.'commande c ON c.rowid=s.fk_commande WHERE s.entity='.(int)$conf->entity.' ORDER BY s.rowid DESC LIMIT 20');
-while($v=$db->fetch_object($r))print '<tr><td><a href="'.mp_h($base.'?sale='.$v->rowid).'">'.mp_h($v->order_ref).'</a></td><td>S/ '.number_format($v->amount_cents/100,2).'</td><td>'.mp_h($v->status).'</td><td>'.(strpos((string)$v->charge_id,'SIM-')===0?'Local':($v->provider_id?'Mercado Pago TEST':'Sin pago')).'</td></tr>';
+while($v=$db->fetch_object($r))print '<tr><td><a href="'.mp_h($base.'?sale='.$v->rowid).'">'.mp_h($v->order_ref).'</a></td><td>S/ '.number_format($v->amount_cents/100,2).'</td><td>'.mp_h($v->status).'</td><td>'.mp_h(mp_origen_venta($v)).'</td></tr>';
 print '</table></div></div>';llxFooter();$db->close();
