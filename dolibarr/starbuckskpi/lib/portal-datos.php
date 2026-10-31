@@ -384,13 +384,17 @@ function sb_portal_dataset($db,$entity,$area,$page='',$f=array())
         $payload=sb_portal_operaciones($db,$entity,$catalog,$sales,$today,$all ? '' : $page,$f);
     }
     elseif($area==='ti'){
-        require_once __DIR__.'/portal-tecnica.php';$payload=sb_portal_tecnica($db,$entity);
+        require_once __DIR__.'/portal-tecnica.php';
+        // Con 2025 y los meses del equipo hay más de 50.000 cobros y facturas: se leen solo el mes elegido y el anterior.
+        // Primero una lectura mínima (sin filas) para conocer los meses; luego la del intervalo.
+        $payload=$all ? sb_portal_tecnica($db,$entity) : sb_portal_tecnica($db,$entity,array('1900-01-01','1900-01-01'));
         if(!$all && $page!=='health'){
             // Solo el mes elegido y el anterior (la página compara con el mes previo); la lista de meses se conserva completa.
             $periods=array_values(array_unique(array_merge($meta['periods'],$payload['periods']??array())));sort($periods);
             $latest=($payload['latestPeriods']??array())[$page]??null;
             $period=(!empty($f['periodo']) && in_array($f['periodo'],$periods,true)) ? $f['periodo'] : ($latest ?: substr($max,0,7));
             $prior=(new DateTime($period.'-01'))->modify('-1 month')->format('Y-m');
+            $payload=sb_portal_tecnica($db,$entity,array($prior.'-01',(new DateTime($period.'-01'))->modify('last day of this month')->format('Y-m-d')));
             foreach(array('tickets','payments','audits','notifications','emails') as $k) if(isset($payload[$k]))
                 $payload[$k]=array_values(array_filter($payload[$k],fn($r)=>in_array($r['period']??'',array($period,$prior),true)));
             $meta['filter']=array('periodo'=>$period);
