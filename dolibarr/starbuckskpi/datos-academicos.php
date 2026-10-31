@@ -29,6 +29,8 @@ header('ETag: '.$etag);
 if (trim((string) ($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
     http_response_code(304);
 } else {
+    // Con 2025 y los meses del equipo el JSON pesa ~16 MB; Apache no comprime JSON aquí, así que se comprime en PHP (~3 MB).
+    if (extension_loaded('zlib') && !ini_get('zlib.output_compression')) ob_start('ob_gzhandler');
     print json_encode($data, JSON_UNESCAPED_UNICODE);
 }
 $db->close();

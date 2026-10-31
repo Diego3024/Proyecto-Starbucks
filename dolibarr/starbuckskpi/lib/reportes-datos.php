@@ -17,8 +17,8 @@ function sb_rep_queries($from, $to, $entity = 1)
 {
     $ctx = array('from'=>$from, 'to'=>$to, 'end'=>date('Y-m-d', strtotime($to.' +1 day')), 'cutoff'=>$to.' 23:59:59', 'branch'=>0, 'entity'=>(int) $entity);
     $e = (int) $entity; $fin = $ctx['end'].' 00:00:00'; $lote = "'SBPEDEMO261023'";
-    // Cohorte + meses académicos certificados del equipo (SBJAN2026V1…SBOCT2026V1, sb_academic_load); en una base sin esos lotes no cambia nada.
-    $deLote = function ($col) use ($lote) { return "($col=$lote OR $col REGEXP '^SB[A-Z]{3}2026V1$')"; };
+    // Cohorte + meses académicos certificados del equipo (SBACA2025V1, SBJAN2026V1…SBOCT2026V1; sb_academic_load); en una base sin esos lotes no cambia nada.
+    $deLote = function ($col) use ($lote) { return "($col=$lote OR $col REGEXP '^SB[A-Z]{3}202[56]V1$')"; };
     $sede = "JOIN sbpe_sede s ON s.id=%s AND s.entity=$e AND s.pais='PE' AND s.es_demo=1";
     $q = array();
     // Una fila por factura de la cohorte (incluye la extensión EXT2526 y el canal WEB). Minutos relativos al fin del rango.
