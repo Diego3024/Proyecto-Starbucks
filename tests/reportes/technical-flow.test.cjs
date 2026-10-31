@@ -8,7 +8,7 @@ function boot(page){
 }
 test('Technical navigation defaults to source activity and hides only empty integration pages',()=>{
   const c=boot('payments');assert.equal(c.SB.config.defaultPeriod,'2026-01');
-  assert.deepEqual(Array.from(c.SB.config.pages,p=>p.id),['tickets','payments','consistency','health']);
+  assert.deepEqual(Array.from(c.SB.config.pages,p=>p.id),['tickets','payments','consistency','health','disponibilidad']); // disponibilidad: reporte 3.7.5.2 del dashboard de 24
   assert.ok(c.SB.config.periods.includes('2025-12'));assert.equal(c.SB.periodDays('2026-10'),31);
   assert.ok(c.SB.config.environments.some(e=>e.id==='academic'));
   assert.ok(boot('email').SB.config.pages.some(p=>p.id==='email'),'Bookmarked integration page remains accessible');

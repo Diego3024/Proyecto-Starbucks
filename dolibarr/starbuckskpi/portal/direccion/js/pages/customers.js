@@ -46,7 +46,7 @@
         h.number(s.customers),
         "users-round",
         h.change(s.customers, c.prior.customers),
-        "vs. mes anterior",
+        (SB.compareLabel ? SB.compareLabel() : "vs. mes anterior"),
         true,
       ) +
       ui.kpi(

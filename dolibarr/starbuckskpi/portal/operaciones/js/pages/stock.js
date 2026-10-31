@@ -166,6 +166,16 @@
     ],
     detailNote:
       "La sugerencia no descuenta compras pendientes, reservas ni stock en tránsito. El valor usa un costo sintético, sin afirmar un método contable.",
+    before: function (c) {
+      // «Qué deducimos» con los mismos registros de la página (sin datos adicionales).
+      var s = c.summary, h = SB.h, crit = c.rows.filter(function (r) { return r.quantity < r.minimum; })
+        .sort(function (a, b) { return a.quantity / (a.minimum || 1) - b.quantity / (b.minimum || 1); })[0];
+      if (!c.rows.length) return "";
+      return '<section class="insight-card full-row academic-insight" style="margin-bottom:18px"><h2 class="insight-title">' + h.icon("sparkles") + 'Qué deducimos</h2><div class="insight-list"><p class="insight-item"><span>' +
+        "<strong>" + h.number(s.low) + " de " + h.number(s.total) + "</strong> combinaciones producto–almacén están bajo su mínimo (" + h.number(s.zero) + " sin stock)." +
+        (crit ? " La más crítica es <strong>" + h.escape(crit.productName) + "</strong> en " + h.escape(crit.warehouseName) + " (disponible " + h.number(crit.quantity) + ", mínimo " + h.number(crit.minimum) + ")." : "") +
+        " Conviene confirmar el conteo y reponer primero las que ya están en cero; la cobertura en días está en Anticipar → Cobertura de stock.</span></p></div></section>";
+    },
     notes: function () {
       return k.note(
         "No se agregan kilos, litros y unidades. Las sugerencias son de revisión; crear una orden de compra requiere considerar las compras pendientes.",

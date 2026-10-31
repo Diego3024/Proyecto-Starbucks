@@ -15,8 +15,8 @@ class modStarbucksDashboards extends DolibarrModules
         $this->family = 'other';
         $this->module_position = '95';
         $this->name = 'StarbucksDashboards';
-        $this->description = 'Portal de reportes conectado a Dolibarr: Alta dirección, Área operativa y Área técnica';
-        $this->version = '2.4.2';
+        $this->description = 'Portal de reportes conectado a Dolibarr: Alta dirección, Área operativa, Área técnica y Anticipar (incluye los reportes del dashboard de 24)';
+        $this->version = '2.5.0';
         $this->const_name = 'MAIN_MODULE_STARBUCKSDASHBOARDS';
         $this->picto = 'chart-bar';
         $this->dirs = array();
@@ -49,6 +49,7 @@ class modStarbucksDashboards extends DolibarrModules
             'dir' => array('direccion', 'Alta dirección'),
             'ope' => array('operaciones', 'Área operativa'),
             'ti' => array('ti', 'Área técnica'),
+            'ant' => array('anticipar', 'Anticipar'),
             // Administración de los locales que elige el comprador en la tienda web (parte web, se conserva).
             'locales' => array('', 'Locales de la tienda web')
         );

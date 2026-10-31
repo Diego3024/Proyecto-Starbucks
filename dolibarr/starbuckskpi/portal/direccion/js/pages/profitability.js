@@ -1,9 +1,25 @@
 (function () {
   "use strict";
   var h = SB.h,
-    ui = SB.ui;
+    ui = SB.ui,
+    vista = "producto";
+  // Margen por categoría (reporte 3.7.2.2 del dashboard de 24) con las mismas ventas y costos del portal.
+  function porCategoria(c) {
+    return SB.config.categories
+      .filter(function (x) { return x.id !== "all"; })
+      .map(function (x) {
+        var r = SB.store.summarize(c.rows.filter(function (row) { return row.category === x.id; }));
+        return Object.assign({ id: "cat-" + x.id, name: x.name, categoryName: "Categoría" }, r);
+      })
+      .filter(function (x) { return x.revenue > 0; })
+      .sort(function (a, b) { return (b.gross || 0) - (a.gross || 0); });
+  }
   function render(c) {
-    var s = c.summary;
+    var s = c.summary,
+      items = vista === "categoria" ? porCategoria(c) : c.products,
+      etiqueta = vista === "categoria" ? "Categoría" : "Producto",
+      conMargen = items.filter(function (p) { return p.margin != null; }).slice().sort(function (a, b) { return b.margin - a.margin; }),
+      mejor = conMargen[0], peor = conMargen[conMargen.length - 1];
     ui.setExport(function () {
       return {
         kpis: [
@@ -13,7 +29,7 @@
           ["Margen bruto", h.pct(s.margin)],
         ],
         headers: [
-          "Producto",
+          etiqueta,
           "Ventas netas",
           "Costo registrado",
           "Margen bruto",
@@ -37,7 +53,7 @@
         h.money(s.revenue),
         "wallet",
         h.change(s.revenue, c.prior.revenue),
-        "vs. mes anterior",
+        (SB.compareLabel ? SB.compareLabel() : "vs. mes anterior"),
       ) +
       ui.kpi(
         "Costo de ventas",
@@ -51,7 +67,7 @@
         h.money(s.gross),
         "chart-no-axes-combined",
         h.change(s.gross, c.prior.gross),
-        "vs. mes anterior",
+        (SB.compareLabel ? SB.compareLabel() : "vs. mes anterior"),
         true,
       ) +
       ui.kpi(
@@ -89,9 +105,11 @@
       "</strong></div></div></section>";
     var margins =
       '<section class="card">' +
-      ui.cardHeader("Margen por producto", "Porcentaje sobre su venta neta") +
+      ui.cardHeader("Margen por " + etiqueta.toLowerCase(), "Porcentaje sobre su venta neta",
+        '<div class="segmented no-print" aria-label="Ver margen por"><button data-vista="producto" class="' + (vista === "producto" ? "active" : "") + '" aria-pressed="' + (vista === "producto") +
+        '">Producto</button><button data-vista="categoria" class="' + (vista === "categoria" ? "active" : "") + '" aria-pressed="' + (vista === "categoria") + '">Categoría</button></div>') +
       '<div class="card-body">' +
-      c.products
+      items
         .slice()
         .sort(function (a, b) {
           return b.margin - a.margin;
@@ -111,17 +129,17 @@
       "</div></section>";
     var table = ui.table({
       id: "profitability",
-      title: "Detalle de rentabilidad",
-      rows: c.products,
+      title: "Detalle de rentabilidad por " + etiqueta.toLowerCase(),
+      rows: items,
       searchFields: ["name", "id"],
       searchPlaceholder: "Buscar producto…",
       sortKey: "gross",
       columns: [
         {
           key: "name",
-          label: "Producto",
+          label: etiqueta,
           render: function (p) {
-            return ui.productCell(p);
+            return vista === "categoria" ? "<strong>" + h.escape(p.name) + "</strong>" : ui.productCell(p);
           },
         },
         {
@@ -164,14 +182,20 @@
           sortable: false,
           align: "right",
           render: function (p) {
-            return ui.detailButton(p.id, p.name);
+            return vista === "categoria" ? "" : ui.detailButton(p.id, p.name);
           },
         },
       ],
       onDetail: ui.productDetail,
     });
+    var deducimos = mejor && peor && mejor !== peor
+      ? '<section class="insight-card full-row academic-insight"><h2 class="insight-title">' + h.icon("sparkles") + "Qué deducimos</h2><div class=\"insight-list\"><p class=\"insight-item\"><span>" +
+        "<strong>" + h.escape(mejor.name) + "</strong> retiene más de cada sol vendido (" + h.pct(mejor.margin) + " de margen bruto) y <strong>" + h.escape(peor.name) + "</strong> menos (" + h.pct(peor.margin) + "). " +
+        "Vender mucho no siempre significa aportar más: conviene revisar promociones de alta venta y bajo margen.</span></p></div></section>"
+      : "";
     return (
       kpis +
+      deducimos +
       '<div class="report-grid">' +
       composition +
       margins +
@@ -182,5 +206,9 @@
       "<span><strong>Cómo interpretar este reporte.</strong> El margen bruto considera el costo registrado de los productos. No incluye alquiler, remuneraciones ni otros gastos; por eso no representa la utilidad neta.</span></div>"
     );
   }
-  ui.mount("profitability", render);
+  ui.mount("profitability", render, function () {
+    document.querySelectorAll("[data-vista]").forEach(function (b) {
+      b.addEventListener("click", function () { vista = b.dataset.vista; ui.render(); });
+    });
+  });
 })();

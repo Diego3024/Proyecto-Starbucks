@@ -31,7 +31,7 @@
                 ? "Rentabilidad"
                 : p.id === "customers"
                   ? "Clientes"
-                  : p.title;
+                  : p.shortTitle || p.title;
         return (
           '<a class="nav-item' +
           (p.id === currentPage.id ? " active" : "") +
@@ -70,7 +70,7 @@
       h.icon("circle-help") +
       '</button><span class="topbar-divider"></span><div class="top-profile"><div class="avatar">AD</div><div><strong>Gerencia</strong><small>Alta dirección</small></div></div></div></header><main class="content" id="main-content"><section class="page-heading"><div><div class="eyebrow">REPORTE GERENCIAL <span>' +
       String(SB.config.pages.indexOf(currentPage) + 1).padStart(2, "0") +
-      ' / 05</span></div><div class="heading-title"><h1>' +
+      " / " + String(SB.config.pages.length).padStart(2, "0") + '</span></div><div class="heading-title"><h1>' +
       currentPage.title +
       '</h1><span class="badge badge-demo">Datos de Dolibarr</span></div><p>' +
       currentPage.description +
@@ -106,7 +106,8 @@
           );
         })
         .join("") +
-      '</select></label><label class="filter-control">' +
+      "</select></label>" +
+      (currentPage.academic ? "" : '<label class="filter-control">' +
       h.icon("layers") +
       '<span class="sr-only">Categoría</span><select id="category-filter">' +
       SB.config.categories
@@ -122,34 +123,51 @@
           );
         })
         .join("") +
+      "</select></label>") +
+      '<label class="filter-control">' + h.icon("store") + '<span class="sr-only">Sede</span><select id="sede-filter">' +
+      [{ id: 0, name: "Todas las sedes" }].concat(SB.academico.sedes).map(function (x) {
+        return '<option value="' + x.id + '"' + (+x.id === +state.sede ? " selected" : "") + ">" + h.escape(x.name) + "</option>";
+      }).join("") +
+      '</select></label><label class="filter-control">' + h.icon("git-compare") + '<span class="sr-only">Comparar con</span><select id="compare-filter">' +
+      '<option value="mes"' + (state.compare !== "anio" ? " selected" : "") + ">Comparar con el mes anterior</option>" +
+      '<option value="anio"' + (state.compare === "anio" ? " selected" : "") + ">Comparar con el mismo mes del año anterior</option>" +
       '</select></label><button class="btn btn-quiet" id="reset-filters" aria-label="Restablecer filtros">' +
       h.icon("rotate-ccw") +
       'Restablecer</button><span class="filters-end"><span class="live-dot"></span>Vista consolidada del negocio</span></section><div id="report-content"></div><footer class="page-footer"><span>STARBUCKS <span aria-hidden="true">·</span> Alta dirección <span aria-hidden="true">/</span> Reportes empresariales</span><span>Prototipo académico · Datos académicos del ERP</span></footer></main></div></div><div class="toast-stack" id="toast-stack" aria-live="polite" aria-atomic="true"></div><dialog class="app-dialog" id="detail-dialog" aria-labelledby="dialog-title"><div class="dialog-header"><h2 id="dialog-title"></h2><button class="icon-button" id="dialog-close" aria-label="Cerrar detalle">' +
       h.icon("x") +
       '</button></div><div class="dialog-content" id="dialog-content"></div></dialog>';
+    // El servidor envía solo el mes elegido y su comparación: cambiar de mes o de comparación vuelve a pedir los datos.
+    function reload() { updateState(); if (currentPage.academic) render(); else location.reload(); }
     document
       .getElementById("period-filter")
       .addEventListener("change", function (e) {
         state.period = e.target.value;
-        updateState();
-        render();
+        reload();
       });
-    document
-      .getElementById("category-filter")
-      .addEventListener("change", function (e) {
+    var category = document.getElementById("category-filter");
+    if (category)
+      category.addEventListener("change", function (e) {
         state.category = e.target.value;
         updateState();
         render();
       });
+    document.getElementById("sede-filter").addEventListener("change", function (e) {
+      state.sede = +e.target.value;
+      updateState();
+      render();
+    });
+    document.getElementById("compare-filter").addEventListener("change", function (e) {
+      state.compare = e.target.value;
+      reload();
+    });
     document
       .getElementById("reset-filters")
       .addEventListener("click", function () {
         state.period = SB.config.defaultPeriod;
         state.category = "all";
-        document.getElementById("period-filter").value = state.period;
-        document.getElementById("category-filter").value = state.category;
-        updateState();
-        render();
+        state.sede = 0;
+        state.compare = "mes";
+        reload();
       });
     document
       .getElementById("refresh-button")
@@ -235,7 +253,7 @@
   }
   function updateState() {
     try {
-      localStorage.setItem("dolibarr-direction-filters-v2", JSON.stringify(state));
+      localStorage.setItem("dolibarr-direction-filters-v2", JSON.stringify({ period: state.period, category: state.category, sede: state.sede, compare: state.compare }));
     } catch (e) {
       /* El navegador puede desactivar el almacenamiento en modo archivo. */
     }
@@ -243,6 +261,8 @@
       var u = new URL(location.href);
       u.searchParams.set("periodo", state.period);
       u.searchParams.set("categoria", state.category);
+      u.searchParams.set("sede", state.sede);
+      u.searchParams.set("comparar", state.compare);
       history.replaceState(null, "", u);
       SB.refreshLinks(state);
     } catch (e) {
@@ -259,9 +279,10 @@
     SB.charts.destroy();
     tables = [];
     exportSource = null;
-    var rows = SB.store.getSales(state.period, state.category),
-      priorPeriod = h.previous(state.period),
-      priorRows = SB.store.getSales(priorPeriod, state.category);
+    var warehouse = state.sede ? SB.academico.almacenDeSede(state.sede) : null,
+      rows = SB.store.getSales(state.period, state.category, warehouse),
+      priorPeriod = (SB_BOOTSTRAP.meta.filter || {}).anterior || h.previous(state.period),
+      priorRows = SB.store.getSales(priorPeriod, state.category, warehouse);
     context = {
       state: state,
       rows: rows,
@@ -297,6 +318,8 @@
     var period =
         query.get("periodo") || saved.period || SB.config.defaultPeriod,
       category = query.get("categoria") || saved.category || "all";
+    var sede = +(query.get("sede") != null ? query.get("sede") : saved.sede) || 0,
+      compare = (query.get("comparar") || saved.compare) === "anio" ? "anio" : "mes";
     state = {
       period: SB.store.periods.includes(period)
         ? period
@@ -306,7 +329,16 @@
       })
         ? category
         : "all",
+      sede: SB.academico.sedes.some(function (x) { return x.id === sede; }) ? sede : 0,
+      compare: compare,
     };
+    // Si el mes guardado no es el que envió el servidor, se piden sus datos una vez.
+    var f = SB_BOOTSTRAP.meta.filter || {};
+    if (!currentPage.academic && f.periodo && (f.periodo !== state.period || f.comparar !== state.compare) && !query.get("sbr")) {
+      updateState();
+      var u = new URL(location.href); u.searchParams.set("sbr", "1"); location.replace(u); return;
+    }
+    if (!currentPage.academic && f.periodo) state.period = f.periodo;
     SB.charts.init();
     shell();
   }

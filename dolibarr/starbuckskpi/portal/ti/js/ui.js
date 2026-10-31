@@ -76,14 +76,14 @@
           }),
         state.period,
       )) +
-      (currentPage.id === "health" ? "" : choice(
+      (currentPage.id === "health" || currentPage.academic ? "" : choice(
         "environment-filter",
         "Entorno",
         "flask-conical",
         SB.config.environments,
         state.environment,
       )) +
-      (currentPage.id === "payments"
+      (currentPage.academic ? '<span class="badge provider-badge">' + h.icon("database") + "Datos académicos · monitoreo</span>" : currentPage.id === "payments"
         ? choice(
             "gateway-filter",
             "Origen del pago",
@@ -96,13 +96,13 @@
         : '<span class="badge provider-badge">' +
           h.icon("plug-zap") +
           (["notifications", "email"].includes(currentPage.id) ? "Mercado Pago" : "Dolibarr") + "</span>") +
-      choice(
+      (currentPage.academic ? "" : choice(
         "status-filter",
         "Estado",
         "list-filter",
         [{ id: "all", name: "Todos los estados" }].concat(currentPage.statuses),
         state.status,
-      );
+      ));
     document.getElementById("app").innerHTML =
       '<a class="skip-link" href="#main-content">Ir al contenido</a><div class="app-shell"><div id="mobile-backdrop" class="mobile-backdrop"></div><aside class="sidebar" id="sidebar" aria-label="Navegación principal"><a href="' +
       link("tickets") +
@@ -158,7 +158,9 @@
         el.addEventListener("change", function () {
           state[pair[0]] = this.value;
           updateState();
-          render();
+          // El servidor envía solo el mes elegido y el anterior: cambiar de mes vuelve a pedir los datos.
+          if (pair[0] === "period" && !currentPage.academic && currentPage.id !== "health") location.reload();
+          else render();
         });
     });
     document
@@ -287,16 +289,17 @@
     SB.charts.destroy();
     tables = [];
     exportSource = null;
-    var rows = SB.store.query(currentPage.id, state),
+    var academic = !!currentPage.academic,
+      rows = academic ? [] : SB.store.query(currentPage.id, state),
       previousState = Object.assign({}, state, {
         period: h.previous(state.period),
       }),
-      priorRows = SB.store.query(currentPage.id, previousState);
+      priorRows = academic ? [] : SB.store.query(currentPage.id, previousState);
     context = {
       state: state,
       rows: rows,
-      summary: SB.store.summary(currentPage.id, rows),
-      prior: SB.store.summary(currentPage.id, priorRows),
+      summary: academic ? {} : SB.store.summary(currentPage.id, rows),
+      prior: academic ? {} : SB.store.summary(currentPage.id, priorRows),
       page: currentPage,
     };
     document.getElementById("report-content").innerHTML = drawPage(context);
@@ -341,6 +344,11 @@
         ? gateway
         : "all",
     };
+    var f = SB_BOOTSTRAP.meta.filter || {};
+    if (f.periodo && f.periodo !== state.period && !currentPage.academic && !query.get("sbr")) {
+      updateState();
+      var u = new URL(location.href); u.searchParams.set("sbr", "1"); location.replace(u); return;
+    }
     SB.charts.init();
     document.addEventListener("click", function (e) {
       if (!e.target.closest(".export-control")) closeExport();

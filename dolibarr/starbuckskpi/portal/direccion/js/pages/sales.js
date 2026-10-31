@@ -58,7 +58,7 @@
         h.money(s.revenue),
         "wallet",
         h.change(s.revenue, prior.revenue),
-        "vs. mes anterior",
+        (SB.compareLabel ? SB.compareLabel() : "vs. mes anterior"),
         true,
       ) +
       ui.kpi(

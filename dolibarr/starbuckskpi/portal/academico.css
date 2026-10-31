@@ -1,0 +1,20 @@
+/* Piezas comunes de las páginas que reutilizan los cálculos del dashboard de 24 reportes y de Anticipar. */
+.academic-state { display: flex; gap: 14px; align-items: flex-start; padding: 22px; }
+.academic-state svg { flex: 0 0 auto; width: 22px; height: 22px; color: #006241; }
+.academic-state p { margin: 4px 0 0; color: #5f6f62; }
+.academic-chart { min-height: 290px; }
+.academic-insight .insight-item span { line-height: 1.5; }
+.academic-kpis .kpi-value { font-size: clamp(18px, 2.1vw, 26px); overflow-wrap: anywhere; }
+.academic-kpis .kpi-caption .badge { font-size: 11px; }
+.filter-note { font-size: 12px; color: #5f6f62; padding: 0 4px; }
+/* Comparación por sede y ranking Pareto en las páginas existentes */
+.pareto-vital { background: #eef5ef; }
+.badge-vital { background: #006241; color: #fff; }
+.sede-section { margin-top: 22px; }
+.guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.guide-grid .card { padding: 18px 20px; }
+.guide-grid h3 { margin: 0 0 8px; font-size: 15px; color: #1e3932; }
+.guide-grid p, .guide-grid li { font-size: 13px; line-height: 1.55; color: #3d4b40; }
+.scenario-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; padding: 18px 20px; }
+.scenario-form label { display: grid; gap: 6px; font-size: 12px; color: #5f6f62; }
+.scenario-form input { padding: 8px 10px; border: 1px solid #d9e2d6; border-radius: 8px; font: inherit; }

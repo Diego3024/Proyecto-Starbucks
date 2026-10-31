@@ -172,6 +172,10 @@
     ],
     detailNote:
       "Este reporte usa eatby como fecha de vencimiento. sellby es una fecha distinta y debe definirse su uso con el negocio.",
+    before: function (c) {
+      // Merma del mes hasta el corte (reporte 3.7.1.2 del dashboard de 24): los lotes muestran el saldo, la merma lo que ya se perdió.
+      return SB.academico ? SB.academico.seccion("3.7.1.2", c.state, "operaciones", "Merma del mes y lotes por vencer", 8) : "";
+    },
     notes: function () {
       return k.note(
         "Solo se muestran lotes con existencia positiva. Los grupos son excluyentes: vencidos, de hoy a 7 días, de 8 a 30, más de 30 y sin fecha.",

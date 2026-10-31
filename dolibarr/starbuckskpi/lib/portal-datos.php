@@ -100,9 +100,16 @@ function sb_portal_catalog($db, $entity)
     }
     return array('products'=>$products,'categories'=>$categories);
 }
-function sb_portal_sales($db, $entity, $products)
+function sb_portal_sales($db, $entity, $products, $ranges = null)
 {
     $p = MAIN_DB_PREFIX;
+    // $ranges: lista de [desde, hasta] (AAAA-MM-DD, inclusive) para leer solo las fechas que la página necesita.
+    $dateWhere = '';
+    if (is_array($ranges)) {
+        $parts = array();
+        foreach ($ranges as $r) if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $r[0]) && preg_match('/^\d{4}-\d{2}-\d{2}$/D', $r[1])) $parts[] = "(f.datef BETWEEN '".$r[0]."' AND '".$r[1]."')";
+        $dateWhere = $parts ? ' AND ('.implode(' OR ', $parts).')' : ' AND 1=0';
+    }
     $cohort = sb_portal_table($db, 'sbpe_venta') && sb_portal_table($db, 'sbpe_sede');
     $join = $cohort ? ' LEFT JOIN sbpe_venta v ON v.fk_facture=f.rowid LEFT JOIN sbpe_sede s ON s.id=v.sede_id AND s.entity=f.entity' : '';
     $warehouse = $cohort ? 'COALESCE(d.fk_warehouse,s.fk_entrepot,0)' : 'COALESCE(d.fk_warehouse,0)';
@@ -111,7 +118,7 @@ function sb_portal_sales($db, $entity, $products)
     $rows = sb_portal_keyset_rows($db, "SELECT f.rowid invoice_id,f.ref,f.datef,f.paye,f.fk_soc,so.nom customer_name,d.rowid line_id,d.fk_product,d.label,d.description,d.qty,d.total_ht,d.total_tva,d.total_ttc,d.buy_price_ht,
         $warehouse warehouse,$time business_time FROM {$p}facture f JOIN {$p}facturedet d ON d.fk_facture=f.rowid
         LEFT JOIN {$p}societe so ON so.rowid=f.fk_soc AND so.entity=f.entity $join
-        WHERE f.entity=$entity AND f.fk_statut IN (1,2) AND f.type=0",'d.rowid',$upperLine);
+        WHERE f.entity=$entity AND f.fk_statut IN (1,2) AND f.type=0$dateWhere",'d.rowid',$upperLine);
     $sales = array(); $customers = array();
     foreach ($rows as $r) {
         $product = $products[(string)$r['fk_product']] ?? null;
@@ -150,17 +157,19 @@ function sb_portal_cobros($db,$entity,$warehouseNames)
     foreach($groups as&$g){$g['paymentCount']=count($g['payments']);$g['invoiceCount']=count($g['invoices']);$g['paymentRefs']=implode(', ',array_values($g['payments']));unset($g['payments'],$g['invoices']);}unset($g);
     return array_values($groups);
 }
-function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
+function sb_portal_operaciones($db, $entity, $catalog, $sales, $today, $page = '', $f = array())
 {
     $p = MAIN_DB_PREFIX; $products = $catalog['products'];
+    // Solo se calcula el conjunto que usa la página ('' = todos, como en las pruebas). El kárdex se lee por producto y almacén.
+    $need = function ($k) use ($page) { return $page === '' || $page === $k; };
     $warehouseRows = sb_portal_rows($db, "SELECT rowid,ref,lieu FROM {$p}entrepot WHERE entity=$entity AND statut=1 ORDER BY rowid");
     $warehouses = array(array('id'=>'all','name'=>'Todos los almacenes'),array('id'=>'0','name'=>'Sin almacén asignado'));
     $warehouseNames = array('0'=>'Sin almacén asignado');
     foreach ($warehouseRows as $r) { $warehouseNames[(string)$r['rowid']]=$r['ref'].($r['lieu'] ? ' · '.$r['lieu'] : ''); $warehouses[]=array('id'=>(string)$r['rowid'],'name'=>$warehouseNames[(string)$r['rowid']]); }
     $data = array('products'=>array_values($products),'sales'=>array(),'cash'=>array(),'stock'=>array(),'ledger'=>array(),'inventory'=>array(),'orders'=>array(),'expiry'=>array());
     $dates = array($today=>true);
-    $data['cash']=sb_portal_cobros($db,$entity,$warehouseNames);foreach($data['cash']as$r)$dates[$r['date']]=true;
-    foreach ($sales as $r) {
+    if($need('cash')){$data['cash']=sb_portal_cobros($db,$entity,$warehouseNames);foreach($data['cash']as$r)$dates[$r['date']]=true;}
+    if($need('sales')) foreach ($sales as $r) {
         $product = $products[$r['productId']] ?? null;
         $data['sales'][] = array_merge($r,array('id'=>$r['id'].'-'.$r['lineId'],'invoiceId'=>$r['id'],'warehouseName'=>$warehouseNames[$r['warehouse']] ?? 'Sin almacén asignado',
             'product'=>$r['productId'],'unit'=>$product ? $product['unit'] : 'sin unidad','quantity'=>$r['qty'],
@@ -168,6 +177,7 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
             'status'=>$r['paid'] ? 'paid' : 'unpaid','statusLabel'=>$r['paid'] ? 'Pagada' : 'Pendiente de pago','register'=>'No atribuido a caja'));
         $dates[$r['date']] = true;
     }
+    if($need('stock')){
     $stockCohort = sb_portal_table($db,'sbpe_sede_producto');
     $stockJoin = $stockCohort ? ' LEFT JOIN sbpe_sede ss ON ss.fk_entrepot=e.rowid AND ss.entity=e.entity LEFT JOIN sbpe_sede_producto sp ON sp.sede_id=ss.id AND sp.fk_product=p.rowid' : '';
     $minimum = $stockCohort ? 'COALESCE(w.seuil_stock_alerte,sp.minimo,p.seuil_stock_alerte,0)' : 'COALESCE(w.seuil_stock_alerte,p.seuil_stock_alerte,0)';
@@ -182,6 +192,11 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
             'warehouseName'=>$warehouseNames[(string)$r['warehouse']],'product'=>$product['id'],'productName'=>$product['name'],'unit'=>$product['unit'],
             'quantity'=>(float)$r['quantity'],'minimum'=>(float)$r['minimum'],'target'=>(float)$r['target'],'costCents'=>$product['costCents']);
     }
+    }
+    if($need('ledger')){
+    $ledgerWhere='';
+    if(!empty($f['producto']))$ledgerWhere.=' AND m.fk_product='.(int)$f['producto'];
+    if(!empty($f['almacen']))$ledgerWhere.=' AND m.fk_entrepot='.(int)$f['almacen'];
     $upperMovement=(int)sb_portal_rows($db,"SELECT COALESCE(MAX(m.rowid),0) rowid FROM {$p}stock_mouvement m JOIN {$p}product p ON p.rowid=m.fk_product JOIN {$p}entrepot e ON e.rowid=m.fk_entrepot WHERE p.entity=$entity AND e.entity=$entity")[0]['rowid'];
     $movements = sb_portal_movement_rows($db, "SELECT m.rowid,m.datem,m.fk_product,m.fk_entrepot,m.value,m.price,m.type_mouvement,m.label,m.inventorycode,m.fk_origin,m.origintype,
         CASE WHEN m.origintype IN ('shipping','expedition') THEN sh.ref WHEN m.origintype='reception' THEN re.ref WHEN m.origintype='inventory' THEN inv.ref WHEN m.origintype='facture' THEN f.ref ELSE NULL END document_ref
@@ -190,7 +205,7 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
         LEFT JOIN {$p}reception re ON re.rowid=m.fk_origin AND re.entity=$entity AND m.origintype='reception'
         LEFT JOIN {$p}inventory inv ON inv.rowid=m.fk_origin AND inv.entity=$entity AND m.origintype='inventory'
         LEFT JOIN {$p}facture f ON f.rowid=m.fk_origin AND f.entity=$entity AND m.origintype='facture'
-        WHERE p.entity=$entity AND e.entity=$entity",$upperMovement);
+        WHERE p.entity=$entity AND e.entity=$entity$ledgerWhere",$upperMovement);
     foreach ($movements as $r) {
         $product = $products[(string)$r['fk_product']] ?? null; if (!$product) continue;
         $date=substr($r['datem'],0,10); $dates[$date]=true; $value=(float)$r['value'];
@@ -205,6 +220,8 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
             'operationName'=>in_array($r['origintype'],array('shipping','expedition','facture'),true)&&$value<0?'Venta':($r['origintype']==='reception'&&$value>0?'Compra':'Otros / ajuste'));
     }
     usort($data['ledger'],fn($a,$b)=>strcmp($a['date'].'T'.$a['time'],$b['date'].'T'.$b['time'])?:strcmp($a['id'],$b['id']));
+    }
+    if($need('expiry')){
     $batches = sb_portal_rows($db, "SELECT b.rowid,b.batch,b.qty,b.eatby,b.sellby,ps.fk_product,ps.fk_entrepot FROM {$p}product_batch b
         JOIN {$p}product_stock ps ON ps.rowid=b.fk_product_stock JOIN {$p}product p ON p.rowid=ps.fk_product JOIN {$p}entrepot e ON e.rowid=ps.fk_entrepot
         WHERE p.entity=$entity AND e.entity=$entity AND b.qty>0 ORDER BY b.eatby,b.rowid");
@@ -214,7 +231,8 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
             'product'=>$product['id'],'productName'=>$product['name'],'unit'=>$product['unit'],'batch'=>$r['batch'],'quantity'=>(float)$r['qty'],
             'expiry'=>$r['eatby'] ? substr($r['eatby'],0,10) : null,'sellBy'=>$r['sellby'] ? substr($r['sellby'],0,10) : null);
     }
-    if(sb_portal_table($db,$p.'inventory')) {
+    }
+    if($need('inventory') && sb_portal_table($db,$p.'inventory')) {
         $rows=sb_portal_rows($db,"SELECT d.*,i.ref,i.date_inventory,i.status FROM {$p}inventorydet d JOIN {$p}inventory i ON i.rowid=d.fk_inventory WHERE i.entity=$entity AND i.status=2 AND d.qty_view IS NOT NULL ORDER BY i.date_inventory,d.rowid");
         foreach($rows as $r) {
             $product=$products[(string)$r['fk_product']] ?? null; if(!$product)continue;
@@ -224,6 +242,7 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
                 'impactCents'=>sb_portal_cents($difference*(float)$r['pmp_expected']),'status'=>$difference ? 'difference' : 'ok','statusLabel'=>$difference ? 'Con diferencia' : 'Sin diferencia', 'regulated'=>!empty($r['fk_movement']));
         }
     }
+    if($need('orders')){
     $cohort=sb_portal_table($db,'sbpe_venta');
     $join=$cohort ? " LEFT JOIN sbpe_venta v ON v.fk_commande=o.rowid LEFT JOIN sbpe_sede s ON s.id=v.sede_id AND s.entity=o.entity" : '';
     $warehouse=$cohort ? 'COALESCE(o.fk_warehouse,s.fk_entrepot,0)' : 'COALESCE(o.fk_warehouse,0)';
@@ -241,8 +260,9 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today)
         FROM {$p}commande_fournisseurdet l JOIN {$p}commande_fournisseur o ON o.rowid=l.fk_commande JOIN {$p}societe so ON so.rowid=o.fk_soc AND so.entity=o.entity $join
         WHERE o.entity=$entity AND o.fk_statut IN (1,2,3,4) AND l.qty>0 ORDER BY o.date_creation,l.rowid");
     foreach($orders as $r) sb_portal_order_row($data,$r,$products,$warehouseNames,'supplier');
+    }
     $dateKeys=array_keys($dates);sort($dateKeys);
-    $cashRecords=sb_portal_table($db,$p.'pos_cash_fence') ? (int)sb_portal_rows($db,"SELECT COUNT(*) n FROM {$p}pos_cash_fence WHERE entity=$entity AND status>0")[0]['n'] : 0;
+    $cashRecords=$need('cash') && sb_portal_table($db,$p.'pos_cash_fence') ? (int)sb_portal_rows($db,"SELECT COUNT(*) n FROM {$p}pos_cash_fence WHERE entity=$entity AND status>0")[0]['n'] : 0;
     global $mysoc;
     return array('data'=>$data,'warehouses'=>$warehouses,'dates'=>$dateKeys,'cashRecords'=>$cashRecords,
         'company'=>array('name'=>isset($mysoc)?($mysoc->name??'No registrado'):'No registrado','ruc'=>isset($mysoc)?($mysoc->idprof1??null):null));
@@ -304,17 +324,82 @@ function sb_portal_pasarela($db,$entity)
     }
     return $data;
 }
-function sb_portal_dataset($db,$entity,$area)
+function sb_portal_meta_sedes($db,$entity)
+{
+    if(!sb_portal_table($db,'sbpe_sede'))return array();
+    $out=array();
+    foreach(sb_portal_rows($db,"SELECT id,nombre,fk_entrepot FROM sbpe_sede WHERE entity=".(int)$entity." ORDER BY id") as $r)
+        $out[]=array('id'=>(int)$r['id'],'name'=>preg_replace('/^Sede simulada /','',$r['nombre']),'warehouse'=>(string)(int)$r['fk_entrepot']);
+    return $out;
+}
+function sb_portal_month_bounds($period)
+{
+    $from=new DateTime($period.'-01');$to=(clone $from)->modify('last day of this month');
+    return array($from->format('Y-m-d'),$to->format('Y-m-d'));
+}
+/**
+ * $page: página pedida; $f: filtros GET ya validados (periodo, comparar, fecha, producto, almacen).
+ * Alta dirección recibe solo el período elegido y su comparación; Ventas del día, solo la fecha; Kárdex, solo un producto y almacén.
+ */
+function sb_portal_dataset($db,$entity,$area,$page='',$f=array())
 {
     $entity=(int)$entity;if($entity<1)throw new InvalidArgumentException('Entidad inválida.');
+    $p=MAIN_DB_PREFIX;
     $today=(new DateTime('now',new DateTimeZone('America/Lima')))->format('Y-m-d');
-    $catalog=sb_portal_catalog($db,$entity);$saleData=sb_portal_sales($db,$entity,$catalog['products']);$sales=$saleData['sales'];
-    $min=$sales ? $sales[0]['date'] : $today;$max=$sales ? $sales[count($sales)-1]['date'] : $today;
+    $range=sb_portal_rows($db,"SELECT MIN(datef) min_date,MAX(datef) max_date FROM {$p}facture WHERE entity=$entity AND fk_statut IN (1,2) AND type=0")[0];
+    $min=$range['min_date'] ? substr($range['min_date'],0,10) : $today;$max=$range['max_date'] ? substr($range['max_date'],0,10) : $today;
     $meta=array('today'=>$today,'lastSaleDate'=>$max,'periods'=>sb_portal_periods($min,max($max,$today)),
-        'cutoff'=>$max,'source'=>'Dolibarr · datos académicos','currency'=>'PEN','entity'=>$entity);
-    if($area==='direccion')$payload=array('products'=>array_values($catalog['products']),'sales'=>$sales,'customers'=>$saleData['customers'],'categories'=>$catalog['categories']);
-    elseif($area==='operaciones')$payload=sb_portal_operaciones($db,$entity,$catalog,$sales,$today);
-    elseif($area==='ti'){require_once __DIR__.'/portal-tecnica.php';$payload=sb_portal_tecnica($db,$entity);}
+        'cutoff'=>$max,'source'=>'Dolibarr · datos académicos','currency'=>'PEN','entity'=>$entity,'sedes'=>sb_portal_meta_sedes($db,$entity),'filter'=>array());
+    $all=$page==='';
+    if($area==='direccion'){
+        $catalog=sb_portal_catalog($db,$entity);
+        $period=(!empty($f['periodo']) && in_array($f['periodo'],$meta['periods'],true)) ? $f['periodo'] : substr($max,0,7);
+        $compare=($f['comparar']??'')==='anio' ? 'anio' : 'mes';
+        $prior=$compare==='anio' ? (substr($period,0,4)-1).substr($period,4) : (new DateTime($period.'-01'))->modify('-1 month')->format('Y-m');
+        $usesSales=$all || in_array($page,array('overview','sales','products','profitability','customers'),true);
+        $saleData=$usesSales ? sb_portal_sales($db,$entity,$catalog['products'],$all ? null : array(sb_portal_month_bounds($period),sb_portal_month_bounds($prior))) : array('sales'=>array(),'customers'=>array());
+        $meta['filter']=array('periodo'=>$period,'comparar'=>$compare,'anterior'=>$prior);
+        $payload=array('products'=>array_values($catalog['products']),'sales'=>$saleData['sales'],'customers'=>$saleData['customers'],'categories'=>$catalog['categories']);
+    }
+    elseif($area==='operaciones'){
+        $catalog=sb_portal_catalog($db,$entity);
+        $sales=array();
+        if($all || $page==='sales'){
+            $date=(!empty($f['fecha']) && $f['fecha']<=$today) ? $f['fecha'] : $max;
+            $sales=sb_portal_sales($db,$entity,$catalog['products'],$all ? null : array(array($date,$date)))['sales'];
+            $meta['filter']['fecha']=$date;
+        }
+        if($page==='ledger'){
+            // Producto y almacén del kárdex: los pedidos o el primer movimiento registrado.
+            $first=sb_portal_rows($db,"SELECT * FROM (SELECT m.fk_product,m.fk_entrepot FROM {$p}stock_mouvement m JOIN {$p}product pr ON pr.rowid=m.fk_product AND pr.entity=$entity AND pr.fk_product_type=0 JOIN {$p}entrepot e ON e.rowid=m.fk_entrepot AND e.entity=$entity ORDER BY m.datem,m.rowid LIMIT 1) x");
+            $product=!empty($f['producto']) && isset($catalog['products'][(string)(int)$f['producto']]) ? (int)$f['producto'] : ($first ? (int)$first[0]['fk_product'] : 0);
+            $warehouse=!empty($f['almacen']) ? (int)$f['almacen'] : 0;
+            if(!$warehouse && $product){
+                $w=sb_portal_rows($db,"SELECT * FROM (SELECT m.fk_entrepot FROM {$p}stock_mouvement m JOIN {$p}entrepot e ON e.rowid=m.fk_entrepot AND e.entity=$entity WHERE m.fk_product=$product ORDER BY m.datem,m.rowid LIMIT 1) x");
+                $warehouse=$w ? (int)$w[0]['fk_entrepot'] : 0;
+            }
+            $f['producto']=$product;$f['almacen']=$warehouse;
+            $meta['filter']['producto']=(string)$product;$meta['filter']['almacen']=(string)$warehouse;
+        }
+        $payload=sb_portal_operaciones($db,$entity,$catalog,$sales,$today,$all ? '' : $page,$f);
+    }
+    elseif($area==='ti'){
+        require_once __DIR__.'/portal-tecnica.php';$payload=sb_portal_tecnica($db,$entity);
+        if(!$all && $page!=='health'){
+            // Solo el mes elegido y el anterior (la página compara con el mes previo); la lista de meses se conserva completa.
+            $periods=array_values(array_unique(array_merge($meta['periods'],$payload['periods']??array())));sort($periods);
+            $latest=($payload['latestPeriods']??array())[$page]??null;
+            $period=(!empty($f['periodo']) && in_array($f['periodo'],$periods,true)) ? $f['periodo'] : ($latest ?: substr($max,0,7));
+            $prior=(new DateTime($period.'-01'))->modify('-1 month')->format('Y-m');
+            foreach(array('tickets','payments','audits','notifications','emails') as $k) if(isset($payload[$k]))
+                $payload[$k]=array_values(array_filter($payload[$k],fn($r)=>in_array($r['period']??'',array($period,$prior),true)));
+            $meta['filter']=array('periodo'=>$period);
+        } elseif($page==='health') {
+            // Calidad de datos solo usa los controles y los conteos de disponibilidad (ya calculados).
+            foreach(array('tickets','payments','audits','notifications','emails') as $k) $payload[$k]=array();
+        }
+    }
+    elseif($area==='anticipar')$payload=array();
     else throw new InvalidArgumentException('Área inválida.');
     return array('meta'=>$meta,'payload'=>$payload);
 }

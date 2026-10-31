@@ -34,7 +34,7 @@
         h.money(s.revenue),
         "wallet",
         h.change(s.revenue, p.revenue),
-        p.revenue ? "vs. mes anterior" : "sin comparativo disponible",
+        p.revenue ? (SB.compareLabel ? SB.compareLabel() : "vs. mes anterior") : "sin comparativo disponible",
         true,
       ) +
       ui.kpi(
@@ -139,6 +139,8 @@
       ' clientes identificados</strong> registran más de una compra en esta selección.</span></p></div><div class="insight-foot">' +
       h.icon("info") +
       "Calculado sobre los filtros actuales</div></section>";
+    // Comparación por sede (reporte 3.7.6.1 del dashboard de 24): se completa cuando llegan los datos académicos.
+    var sedes = '<section class="card full-row sede-section" id="sede-compare">' + ui.cardHeader("Comparación por sede", "Preparando datos académicos de las sedes…") + "</section>";
     return (
       kpis +
       '<div class="report-grid">' +
@@ -147,10 +149,37 @@
       '</div><div class="report-grid bottom-grid">' +
       top +
       insight +
-      "</div>"
+      "</div>" +
+      sedes
     );
   }
+  function comparacionSedes(c) {
+    var box = document.getElementById("sede-compare"), A = SB.academico;
+    if (!box) return;
+    var x = A.contexto({ period: c.state.period, sede: 0, compare: c.state.compare }, "direccion");
+    if (x.sinDatos) { box.innerHTML = ui.cardHeader("Comparación por sede", x.motivo); return; }
+    var K = SBCat, def = K.R["3.7.6.1"], r = def.compute(x.c, x.p), cols = r.tabla.cols;
+    var fmt = {}; cols.forEach(function (col) { if (col[2]) fmt[col[0]] = A.formateador(col[2]); });
+    var elegida = c.state.sede ? A.nombreSede(c.state.sede) : null;
+    box.innerHTML = ui.cardHeader("Comparación por sede", "Datos académicos de la cohorte Perú · " + h.escape(A.rango(x))) +
+      '<p class="insight-item" style="margin:12px 0"><span><strong>Qué deducimos.</strong> ' + h.escape(r.deducimos) + "</span></p>" +
+      '<div class="report-grid"><div class="chart-frame academic-chart"><canvas id="sede-chart" role="img" aria-label="Venta neta por sede; valores en la tabla."></canvas></div>' +
+      '<div class="table-wrap"><table class="data-table"><caption class="sr-only">Indicadores por sede</caption><thead><tr>' +
+      cols.map(function (col) { return '<th scope="col"' + (col[2] ? ' class="right"' : "") + ">" + h.escape(col[1]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      r.tabla.rows.map(function (row) {
+        return '<tr' + (elegida && row.sede === elegida ? ' class="pareto-vital"' : "") + ">" + cols.map(function (col) {
+          return "<td" + (col[2] ? ' class="right num"' : "") + ">" + h.escape(col[2] ? fmt[col[0]](row[col[0]]) : row[col[0]]) + "</td>";
+        }).join("") + "</tr>";
+      }).join("") + "</tbody></table></div></div>" +
+      '<p class="section-subtitle">Puntualidad, CSAT, reclamos y disponibilidad vienen de las tablas académicas de cada sede; ' + h.escape(K.METAS.puntualidad.texto) + ".</p>";
+    A.grafico("sede-chart", r.chart);
+    ui.icons();
+  }
   function after(c) {
+    if (SB.academico.listo()) comparacionSedes(c);
+    else SB.academico.cargar().then(function () { comparacionSedes(c); }, function (e) {
+      var box = document.getElementById("sede-compare"); if (box) box.innerHTML = ui.cardHeader("Comparación por sede", "No se pudieron leer los datos académicos: " + h.escape(e.message));
+    });
     var current = SB.store.series(c.rows, c.state.period, mode),
       prior = c.priorRows.length
         ? SB.store.series(c.priorRows, c.priorPeriod, mode)

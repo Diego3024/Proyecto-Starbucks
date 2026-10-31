@@ -1,11 +1,12 @@
 /* Consultas de lectura del ERP; no contiene generadores de demostración. */
 (function(){ "use strict";
 var products=SB_BOOTSTRAP.payload.products, sales=SB_BOOTSTRAP.payload.sales, periods=SB_BOOTSTRAP.meta.periods;
-  function getSales(period, category) {
+  function getSales(period, category, warehouse) {
     return sales.filter(function (r) {
       return (
         r.date.slice(0, 7) === period &&
-        (category === "all" || !category || r.category === category)
+        (category === "all" || !category || r.category === category) &&
+        (!warehouse || r.warehouse === warehouse)
       );
     });
   }

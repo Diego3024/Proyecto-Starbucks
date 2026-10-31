@@ -10,11 +10,20 @@
       leader = c.products[0],
       rows = c.products,
       unitLeader = rows.slice().sort((a,b)=>b.units-a.units || b.revenue-a.revenue)[0];
+    // Pareto (80/20): acumulado por ventas netas, de mayor a menor; «vital» = productos que suman el primer 80 %.
+    var acumulado = 0;
+    rows.forEach(function (p) {
+      p.paretoVital = s.revenue ? acumulado / s.revenue < 0.8 : false;
+      acumulado += p.revenue;
+      p.paretoShare = s.revenue ? acumulado / s.revenue : 0;
+    });
+    var vitales = rows.filter(function (p) { return p.paretoVital; }).length;
     ui.setExport(function () {
       return {
         kpis: [
           ["Unidades vendidas", h.number(s.units)],
           ["Productos analizados", h.number(rows.length)],
+          ["Explican el 80 % (Pareto)", h.number(vitales)],
           ["Líder en ingresos", leader ? leader.name : "—"],
           ["Líder por unidades", unitLeader ? unitLeader.name : "—"],
           [
@@ -29,6 +38,8 @@
           "Precio neto",
           "Ventas netas",
           "Participación",
+          "Acumulado",
+          "Pareto",
         ],
         rows: ui.tableRows("products").map(function (p) {
           return [
@@ -38,6 +49,8 @@
             h.moneyFull(p.price),
             h.moneyFull(p.revenue),
             h.pct(s.revenue ? p.revenue / s.revenue : 0),
+            h.pct(p.paretoShare),
+            p.paretoVital ? "80 %" : "",
           ];
         }),
       };
@@ -49,7 +62,7 @@
         h.number(s.units),
         "package",
         h.change(s.units, c.prior.units),
-        "vs. mes anterior",
+        (SB.compareLabel ? SB.compareLabel() : "vs. mes anterior"),
         true,
       ) +
       ui.kpi(
@@ -57,7 +70,7 @@
         h.number(rows.length),
         "layers",
         null,
-        "con ventas en el periodo",
+        rows.length ? h.number(vitales) + " explican el 80 % de las ventas" : "con ventas en el periodo",
       ) +
       ui.kpi(
         "Líder en ingresos",
@@ -155,6 +168,14 @@
           },
         },
         {
+          key: "paretoShare",
+          label: "Acumulado",
+          align: "right",
+          render: function (p) {
+            return h.pct(p.paretoShare) + (p.paretoVital ? ' <span class="badge badge-vital">80 %</span>' : "");
+          },
+        },
+        {
           key: "action",
           label: '<span class="sr-only">Detalle</span>',
           sortable: false,
@@ -166,8 +187,13 @@
       ],
       onDetail: ui.productDetail,
     });
+    var pareto = rows.length
+      ? '<section class="insight-card full-row academic-insight"><h2 class="insight-title">' + h.icon("sparkles") + 'Qué deducimos (Pareto)</h2><div class="insight-list"><p class="insight-item"><span>' +
+        "<strong>" + h.number(vitales) + " de " + h.number(rows.length) + "</strong> productos (" + h.pct(vitales / rows.length) + ") explican el 80 % de las ventas netas del periodo. " +
+        "Conviene asegurar su disponibilidad y seguimiento antes que el del resto; están marcados con «80 %» en el ranking.</span></p></div></section>"
+      : "";
     return (
-      kpis + '<div class="report-grid">' + chart + featured + "</div>" + table
+      kpis + pareto + '<div class="report-grid">' + chart + featured + "</div>" + table
     );
   }
   function after(c) {

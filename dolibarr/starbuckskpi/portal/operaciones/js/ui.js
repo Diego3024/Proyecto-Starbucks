@@ -78,7 +78,9 @@
         currentPage.id === "ledger" ? SB.config.warehouses.filter(w => !["all", "0"].includes(w.id)) : SB.config.warehouses,
         state.warehouse,
       );
-    if (currentPage.id === "ledger")
+    if (currentPage.academic)
+      filters += '<span class="badge provider-badge">' + h.icon("calendar-range") + "Mes hasta la fecha elegida</span>";
+    else if (currentPage.id === "ledger")
       filters +=
         choice(
           "product-filter",
@@ -92,7 +94,7 @@
         '<span class="badge provider-badge">' +
         h.icon("calendar-range") +
         "Mes hasta el corte</span>" + choice("ledger-format", "Formato de kárdex", "columns-3", [{id:"physical",name:"12.1 · Unidades físicas"},{id:"valued",name:"13.1 · Valorizado"}], state.ledgerFormat);
-    else
+    else if (currentPage.statuses.length)
       filters += choice(
         "status-filter",
         currentPage.statusLabel,
@@ -139,7 +141,7 @@
       h.icon("circle-help") +
       '</button><span class="topbar-divider"></span><div class="top-profile"><div class="avatar">OP</div><div><strong>Operaciones</strong><small>Área operativa</small></div></div></div></header><main class="content" id="main-content"><section class="page-heading"><div><div class="eyebrow">CONTROL DE LA OPERACIÓN <span>' +
       String(SB.config.pages.indexOf(currentPage) + 1).padStart(2, "0") +
-      ' / 07</span></div><div class="heading-title"><h1>' +
+      " / " + String(SB.config.pages.length).padStart(2, "0") + '</span></div><div class="heading-title"><h1>' +
       currentPage.title +
       '</h1><span class="badge badge-demo">Datos de Dolibarr</span></div><p>' +
       currentPage.description +
@@ -182,7 +184,9 @@
           }
           state[pair[0]] = this.value;
           updateState();
-          render();
+          // Ventas del día y kárdex se leen del servidor por fecha / producto y almacén: se vuelven a pedir.
+          if ((currentPage.id === "sales" && pair[0] === "date") || (currentPage.id === "ledger" && (pair[0] === "product" || pair[0] === "warehouse"))) location.reload();
+          else render();
         });
     });
     var dateInput = document.getElementById("date-filter");
@@ -316,11 +320,11 @@
     SB.charts.destroy();
     tables = [];
     exportSource = null;
-    var rows = SB.store.query(currentPage.id, state);
+    var rows = currentPage.academic ? [] : SB.store.query(currentPage.id, state);
     context = {
       state: state,
       rows: rows,
-      summary: SB.store.summary(currentPage.id, rows),
+      summary: currentPage.academic ? {} : SB.store.summary(currentPage.id, rows),
       page: currentPage,
     };
     document.getElementById("report-content").innerHTML = drawPage(context);
@@ -369,10 +373,18 @@
       state.product = p;
     if (["all", "client", "supplier"].includes(k)) state.kind = k;
     if (["physical", "valued"].includes(q.get("formato"))) state.ledgerFormat = q.get("formato");
-    if (id === "ledger" && ["all", "0"].includes(state.warehouse)) {
-      var movement = SB.data.ledger.find(r => r.product === state.product && !["all", "0"].includes(r.warehouse));
-      state.warehouse = movement ? movement.warehouse : (SB.config.warehouses.find(w => !["all", "0"].includes(w.id)) || {id:"0"}).id;
+    // Fecha (ventas) y producto/almacén (kárdex) que envió el servidor; si el estado guardado pide otros, se recargan una vez.
+    var f = SB_BOOTSTRAP.meta.filter || {};
+    if (id === "ledger") {
+      if (!p || !SB.data.products.some(x => x.id === p)) state.product = f.producto || state.product;
+      if (!w || ["all", "0"].includes(state.warehouse)) state.warehouse = f.almacen || state.warehouse;
     }
+    var mismatch = (id === "sales" && f.fecha && f.fecha !== state.date) || (id === "ledger" && (f.producto !== state.product || f.almacen !== state.warehouse));
+    if (mismatch && !q.get("sbr")) {
+      updateState();
+      var u = new URL(location.href); u.searchParams.set("sbr", "1"); location.replace(u); return;
+    }
+    if (id === "sales" && f.fecha) state.date = f.fecha;
     SB.charts.init();
     document.addEventListener("click", function (e) {
       if (!e.target.closest(".export-control")) closeExport();
