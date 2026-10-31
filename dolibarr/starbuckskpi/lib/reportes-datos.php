@@ -17,6 +17,8 @@ function sb_rep_queries($from, $to, $entity = 1)
 {
     $ctx = array('from'=>$from, 'to'=>$to, 'end'=>date('Y-m-d', strtotime($to.' +1 day')), 'cutoff'=>$to.' 23:59:59', 'branch'=>0, 'entity'=>(int) $entity);
     $e = (int) $entity; $fin = $ctx['end'].' 00:00:00'; $lote = "'SBPEDEMO261023'";
+    // Cohorte + meses académicos certificados del equipo (SBJAN2026V1…SBOCT2026V1, sb_academic_load); en una base sin esos lotes no cambia nada.
+    $deLote = function ($col) use ($lote) { return "($col=$lote OR $col REGEXP '^SB[A-Z]{3}2026V1$')"; };
     $sede = "JOIN sbpe_sede s ON s.id=%s AND s.entity=$e AND s.pais='PE' AND s.es_demo=1";
     $q = array();
     // Una fila por factura de la cohorte (incluye la extensión EXT2526 y el canal WEB). Minutos relativos al fin del rango.
@@ -41,17 +43,17 @@ function sb_rep_queries($from, $to, $entity = 1)
     $q['oc_lineas'] = "SELECT d.rowid linea_id, o.ref oc, o.fk_soc proveedor_id, p.nom proveedor, m.sede_id, m.estado, DATE_FORMAT(o.date_livraison,'%Y-%m-%d %H:%i') prometida_en,
         DATE_FORMAT(o.date_creation,'%Y-%m-%d %H:%i') creada_en, d.fk_product, d.qty solicitada
         FROM llx_commande_fournisseurdet d JOIN llx_commande_fournisseur o ON o.rowid=d.fk_commande JOIN sbpe_oc_sede m ON m.fk_commande=o.rowid
-        ".sprintf($sede, 'm.sede_id')." JOIN llx_societe p ON p.rowid=o.fk_soc WHERE o.entity=s.entity AND o.import_key=$lote";
+        ".sprintf($sede, 'm.sede_id')." JOIN llx_societe p ON p.rowid=o.fk_soc WHERE o.entity=s.entity AND ".$deLote('o.import_key');
     $q['recepciones'] = "SELECT r.fk_linea_oc linea_id, DATE_FORMAT(r.recibida_en,'%Y-%m-%d %H:%i') recibida_en, r.cantidad FROM sbpe_recepcion r";
     // Capacidad comprimida: una fila por sede y día, con las franjas horarias consecutivas desde h0.
     $q['capacidad'] = "SELECT c.sede_id, DATE_FORMAT(c.inicio,'%Y-%m-%d') fecha, MIN(HOUR(c.inicio)) h0,
         GROUP_CONCAT(c.personas_presentes ORDER BY c.inicio) personas, GROUP_CONCAT(c.capacidad_pedidos ORDER BY c.inicio) capacidad
         FROM sbpe_capacidad_hora c ".sprintf($sede, 'c.sede_id')." GROUP BY c.sede_id, DATE(c.inicio) ORDER BY 2,1";
     $q['tickets'] = "SELECT m.sede_id, m.canal, t.category_code causa, DATE_FORMAT(t.datec,'%Y-%m-%d %H:%i') apertura, DATE_FORMAT(t.date_close,'%Y-%m-%d %H:%i') cierre
-        FROM llx_ticket t JOIN sbpe_ticket_sede m ON m.fk_ticket=t.rowid ".sprintf($sede, 'm.sede_id')." WHERE t.entity=s.entity AND t.import_key=$lote";
+        FROM llx_ticket t JOIN sbpe_ticket_sede m ON m.fk_ticket=t.rowid ".sprintf($sede, 'm.sede_id')." WHERE t.entity=s.entity AND ".$deLote('t.import_key');
     $q['encuestas'] = "SELECT v.sede_id, v.canal, DATE_FORMAT(e.respondida_en,'%Y-%m-%d') fecha, e.nota
         FROM sbpe_encuesta e JOIN sbpe_venta v ON v.fk_facture=e.fk_facture JOIN llx_facture f ON f.rowid=v.fk_facture ".sprintf($sede, 'v.sede_id')."
-        WHERE v.es_demo=1 AND f.import_key=$lote";
+        WHERE v.es_demo=1 AND ".$deLote('f.import_key');
     $q['monitoreo'] = "SELECT m.sede_id, m.servicio, DATE_FORMAT(m.inicio,'%Y-%m-%d %H:%i') inicio, DATE_FORMAT(m.fin,'%Y-%m-%d %H:%i') fin, m.disponible
         FROM sbpe_monitoreo m ".sprintf($sede, 'm.sede_id')." WHERE m.programado=0 ORDER BY m.inicio, m.id";
     // Pareto y ABC: alcance del módulo (todas las facturas válidas y productos físicos de la entidad). sede_id=0: sin sede simulada.
@@ -92,8 +94,8 @@ function sb_rep_queries($from, $to, $entity = 1)
         FROM llx_demomp_webhook_inbox h WHERE h.entity=$e AND (h.status<>'done' OR h.error_message IS NOT NULL)";
     // ---- Clientes potenciales (reporte 24) y locales de atención ----
     $q['locales'] = "SELECT code, label, departamento, COALESCE(sede_id,0) sede_id, active FROM llx_demomp_local WHERE entity=$e ORDER BY position, label";
-    // Solo terceros académicos (lote de la cohorte): nunca nombres de compradores reales.
-    $q['clientes'] = "SELECT rowid cliente_id, code_client codigo, nom nombre, client tipo FROM llx_societe WHERE entity=$e AND import_key=$lote AND client IN (1,2,3)";
+    // Solo terceros académicos (cohorte y meses certificados): nunca nombres de compradores reales.
+    $q['clientes'] = "SELECT rowid cliente_id, code_client codigo, nom nombre, client tipo FROM llx_societe WHERE entity=$e AND ".$deLote('import_key')." AND client IN (1,2,3)";
     $q['web_registros'] = "SELECT 'sim' fuente, r.cliente_id, DATE_FORMAT(r.registrado_en,'%Y-%m-%d %H:%i:%s') registrado_en, r.origen, r.local_code, r.acepta_promos
         FROM sbpe_web_registro r WHERE r.es_demo=1
         UNION ALL
