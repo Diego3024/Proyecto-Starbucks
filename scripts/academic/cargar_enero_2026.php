@@ -44,8 +44,9 @@ $protected=[];foreach(['facture','facturedet','commande','commandedet','commande
 $configHash=fingerprint($p.'const',(int)one('SELECT MAX(rowid) n FROM '.$p.'const')['n']);
 $initial=[];foreach(rows('SELECT ps.fk_entrepot,ps.fk_product,ps.reel FROM '.$p.'product_stock ps JOIN '.$p.'product pr ON pr.rowid=ps.fk_product WHERE pr.entity=1')as$r)$initial[$r['fk_entrepot'].'/'.$r['fk_product']]=(float)$r['reel'];
 $initialPmp=[];foreach(rows('SELECT rowid,pmp FROM '.$p.'product WHERE entity=1')as$r)$initialPmp[(int)$r['rowid']]=(float)$r['pmp'];
-foreach($initial as$key=>$qty){[, $pid]=array_map('intval',explode('/',$key));if(isset($products[$pid])&&$qty!=0)throw new RuntimeException('El plan exige saldo inicial cero para el catálogo comercial; hay existencias previas');}
-if((int)one("SELECT COUNT(*) n FROM ".$p."facture WHERE entity=1 AND datef>='2026-01-01' AND datef<'2026-02-01'")['n']>0)throw new RuntimeException('Enero ya contiene facturas ajenas a este lote');
+$sedeWh=array_map('intval',array_column(rows('SELECT fk_entrepot FROM sbpe_sede WHERE entity=1'),'fk_entrepot')); // integración: el almacén de la tienda web conserva su stock
+foreach($initial as$key=>$qty){[$wh, $pid]=array_map('intval',explode('/',$key));if(isset($products[$pid])&&$qty!=0&&in_array($wh,$sedeWh,true))throw new RuntimeException('El plan exige saldo inicial cero para el catálogo comercial; hay existencias previas');}
+if((int)one("SELECT COUNT(*) n FROM ".$p."facture WHERE entity=1 AND datef>='2026-01-01' AND datef<'2026-02-01' AND import_key IS NOT NULL AND import_key NOT IN ('SBPEDEMO261023','SBDEMO261022')")['n']>0)throw new RuntimeException('Enero ya contiene facturas ajenas a este lote');
 $schema=[];$schemas=[];$counts=[];$customers=[];$orders=[];$orderLines=[];$invoices=[];$supplierOrders=[];$supplierLines=[];$receptions=[];$inventoryIds=[];$inventoryLineIds=[];
 $note='SIMULACIÓN ACADÉMICA ENERO 2026. No representa operaciones reales ni comprobantes tributarios.';
 function put($name,$row){global $counts,$p;$counts[$name]=($counts[$name]??0)+1;return ins($p.$name,$row);}

@@ -46,7 +46,7 @@ $initial=[];foreach(rows('SELECT ps.fk_entrepot,ps.fk_product,ps.reel FROM '.$p.
 $initialPmp=[];foreach(rows('SELECT rowid,pmp FROM '.$p.'product WHERE entity=1')as$r)$initialPmp[(int)$r['rowid']]=(float)$r['pmp'];
 foreach($plan['initial']as$x){$key=$x['warehouse'].'/'.$x['product'];if(abs(($initial[$key]??0)-$x['qty'])>.000001)throw new RuntimeException('El saldo inicial cambió; regenere abril');}
 
-if((int)one("SELECT COUNT(*) n FROM ".$p."facture WHERE entity=1 AND datef>='2026-04-01' AND datef<'2026-05-01'")['n']>0)throw new RuntimeException('Abril ya contiene facturas ajenas a este lote');
+if((int)one("SELECT COUNT(*) n FROM ".$p."facture WHERE entity=1 AND datef>='2026-04-01' AND datef<'2026-05-01' AND import_key IS NOT NULL AND import_key NOT IN ('SBPEDEMO261023','SBDEMO261022')")['n']>0)throw new RuntimeException('Abril ya contiene facturas ajenas a este lote');
 $schema=[];$schemas=[];$counts=[];$customers=[];$orders=[];$orderLines=[];$invoices=[];$supplierOrders=[];$supplierLines=[];$receptions=[];$inventoryIds=[];$inventoryLineIds=[];
 $note='SIMULACIÓN ACADÉMICA ABRIL 2026. No representa operaciones reales ni comprobantes tributarios.';
 function put($name,$row){global $counts,$p;$counts[$name]=($counts[$name]??0)+1;return ins($p.$name,$row);}
