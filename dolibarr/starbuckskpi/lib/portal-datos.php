@@ -82,7 +82,7 @@ function sb_portal_catalog($db, $entity)
 {
     $p = MAIN_DB_PREFIX;
     $rows = sb_portal_rows($db, "SELECT p.rowid,p.ref,p.label,p.description,p.price,p.cost_price,p.pmp,p.seuil_stock_alerte,p.desiredstock,
-        COALESCE(u.short_label,u.code,'sin unidad') unit,
+        CASE u.code WHEN 'P' THEN 'u.' WHEN 'SET' THEN 'pack' ELSE COALESCE(u.short_label,u.code,'sin unidad') END unit,
         COALESCE((SELECT MIN(c.rowid) FROM {$p}categorie_product cp JOIN {$p}categorie c ON c.rowid=cp.fk_categorie AND c.entity=$entity WHERE cp.fk_product=p.rowid),0) category_id
         FROM {$p}product p LEFT JOIN {$p}c_units u ON u.rowid=p.fk_unit WHERE p.entity=$entity AND p.fk_product_type=0 ORDER BY p.ref");
     $categoryRows = sb_portal_rows($db, "SELECT rowid,label FROM {$p}categorie WHERE entity=$entity AND type=0 ORDER BY label");
