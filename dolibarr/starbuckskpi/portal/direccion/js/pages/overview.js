@@ -56,7 +56,7 @@
         h.pct(s.margin),
         "chart-pie",
         null,
-        "sobre las ventas netas",
+        SB.store && SB.store.marginCaption ? SB.store.marginCaption(s, "sobre las ventas netas") : "sobre las ventas netas",
       ) +
       "</section>";
     var timeline =
@@ -163,14 +163,14 @@
     var elegida = c.state.sede ? A.nombreSede(c.state.sede) : null;
     box.innerHTML = ui.cardHeader("Comparación por sede", "Datos académicos de la cohorte Perú · " + h.escape(A.rango(x))) +
       '<p class="insight-item" style="margin:12px 0"><span><strong>Qué deducimos.</strong> ' + h.escape(r.deducimos) + "</span></p>" +
-      '<div class="report-grid"><div class="chart-frame academic-chart"><canvas id="sede-chart" role="img" aria-label="Venta neta por sede; valores en la tabla."></canvas></div>' +
-      '<div class="table-wrap"><table class="data-table"><caption class="sr-only">Indicadores por sede</caption><thead><tr>' +
+      '<div class="chart-frame academic-chart"><canvas id="sede-chart" role="img" aria-label="Venta neta por sede; valores en la tabla."></canvas></div>' +
+      '<div class="table-wrap" style="margin-top:16px"><table class="data-table"><caption class="sr-only">Indicadores por sede</caption><thead><tr>' +
       cols.map(function (col) { return '<th scope="col"' + (col[2] ? ' class="right"' : "") + ">" + h.escape(col[1]) + "</th>"; }).join("") + "</tr></thead><tbody>" +
       r.tabla.rows.map(function (row) {
         return '<tr' + (elegida && row.sede === elegida ? ' class="pareto-vital"' : "") + ">" + cols.map(function (col) {
           return "<td" + (col[2] ? ' class="right num"' : "") + ">" + h.escape(col[2] ? fmt[col[0]](row[col[0]]) : row[col[0]]) + "</td>";
         }).join("") + "</tr>";
-      }).join("") + "</tbody></table></div></div>" +
+      }).join("") + "</tbody></table></div>" +
       '<p class="section-subtitle">Puntualidad, CSAT, reclamos y disponibilidad vienen de las tablas académicas de cada sede; ' + h.escape(K.METAS.puntualidad.texto) + ".</p>";
     A.grafico("sede-chart", r.chart);
     ui.icons();

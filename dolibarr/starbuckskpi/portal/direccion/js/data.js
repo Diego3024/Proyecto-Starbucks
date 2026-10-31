@@ -10,8 +10,11 @@ var products=SB_BOOTSTRAP.payload.products, sales=SB_BOOTSTRAP.payload.sales, pe
       );
     });
   }
+  // Margen sobre las líneas con costo registrado; costCoverage indica qué parte de la venta lo tiene.
+  // Sin ninguna línea con costo, el margen queda sin medición (no se inventa un costo).
   function summarize(rows) {
-    var missingCost = rows.some(r => r.cost == null);
+    var costed = 0, withCost = rows.filter(r => r.cost != null);
+    var missingCost = !withCost.length;
     var revenue = 0,
       cost = 0,
       units = 0,
@@ -19,7 +22,7 @@ var products=SB_BOOTSTRAP.payload.products, sales=SB_BOOTSTRAP.payload.sales, pe
       clients = new Map();
     rows.forEach(function (r) {
       revenue += r.net;
-      cost += r.cost;
+      if (r.cost != null) { cost += r.cost; costed += r.net; }
       units += r.qty;
       invoices.add(r.id);
       if (r.customerId) {
@@ -33,8 +36,9 @@ var products=SB_BOOTSTRAP.payload.products, sales=SB_BOOTSTRAP.payload.sales, pe
     return {
       revenue: revenue,
       cost: missingCost ? null : cost,
-      gross: missingCost ? null : revenue - cost,
-      margin: revenue && !missingCost ? (revenue - cost) / revenue : null,
+      gross: missingCost ? null : costed - cost,
+      margin: costed && !missingCost ? (costed - cost) / costed : null,
+      costCoverage: revenue ? costed / revenue : null,
       units: units,
       invoices: invoices.size,
       ticket: invoices.size ? revenue / invoices.size : 0,
@@ -142,7 +146,12 @@ var products=SB_BOOTSTRAP.payload.products, sales=SB_BOOTSTRAP.payload.sales, pe
       counts: counts,
     };
   }
+  function marginCaption(s, base) {
+    return s.costCoverage != null && s.costCoverage < 0.9995 && s.margin != null
+      ? "sobre el " + SB.h.pct(s.costCoverage) + " de la venta con costo registrado" : base;
+  }
   SB.store = {
+    marginCaption: marginCaption,
     products: products,
     periods: periods,
     getSales: getSales,

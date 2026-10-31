@@ -75,7 +75,7 @@
         h.pct(s.margin),
         "chart-pie",
         null,
-        "margen / ventas netas",
+        SB.store && SB.store.marginCaption ? SB.store.marginCaption(s, "margen / ventas netas") : "margen / ventas netas",
       ) +
       "</section>";
     var composition =
