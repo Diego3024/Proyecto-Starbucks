@@ -27,10 +27,11 @@ try {
 }
 if(GETPOST('datos','int')) { header('Content-Type: application/json; charset=utf-8'); print json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit; }
 $root=rtrim(dirname($_SERVER['SCRIPT_NAME']),'/');
-$version='2.4.2';
+$version='2.5.0';
 $asset=function($file)use($root){return $root.'/'.$file.'?v='.substr(hash_file('sha256',__DIR__.'/'.$file),0,12);};
 $data['area']=$area;$data['page']=$page;$data['login']=$user->login;$data['erpHome']=DOL_URL_ROOT.'/index.php';$data['assets']=$root.'/portal/'.$area.'/';
 $data['moduleRoot']=$root;$data['logo']=$asset('img/starbucks-logo.png');
+$data['assistantToken']=newToken();
 $h=function($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');};
 $nonce=function_exists('getNonce') ? ' nonce="'.$h(getNonce()).'"' : '';
 $css=array('base.css','layout.css','components.css');
@@ -54,5 +55,7 @@ foreach($scripts as $file) print '<script defer'.$nonce.' src="'.$h($asset('port
 print '<script defer'.$nonce.' src="'.$h($asset('portal/portal.js')).'"></script>';
 foreach($scriptsAfter as $file) print '<script defer'.$nonce.' src="'.$h($asset('portal/'.$area.'/js/'.$file)).'"></script>';
 print '<script defer'.$nonce.' src="'.$h($asset('portal/finish.js')).'"></script>';
+print '<link rel="stylesheet" href="'.$h($asset('portal/assistant.css')).'">';
+print '<script defer'.$nonce.' src="'.$h($asset('portal/assistant.js')).'"></script>';
 ?></head><body data-page="<?php print $h($page); ?>"><div id="app"><p class="data-state">Preparando datos de Dolibarr…</p></div><noscript>Active JavaScript para consultar los reportes.</noscript></body></html>
 <?php $db->close(); ?>
