@@ -3,6 +3,8 @@ define('MAIN_DB_PREFIX','llx_');require __DIR__.'/../../dolibarr/starbuckskpi/li
 require __DIR__.'/../../dolibarr/starbuckskpi/lib/assistant-sources.php';
 require __DIR__.'/../../dolibarr/starbuckskpi/lib/assistant-advisor.php';
 function aiExpect($value){if(!$value)throw new RuntimeException('Assistant invariant failed');}
+aiExpect(sb_ai_retryable(503,0)&&sb_ai_retryable(0,28)&&sb_ai_retryable(0,7));
+aiExpect(!sb_ai_retryable(400,0)&&!sb_ai_retryable(403,0)&&!sb_ai_retryable(429,0)&&!sb_ai_retryable(0,60));
 foreach([['2026-02-30','2026-03-01'],['2026-10-01','2026-09-01'],['2026-11-01','2027-01-01']]as$dates){$bad=false;try{sb_ai_dates(...[...$dates,'2026-11-02']);}catch(InvalidArgumentException $e){$bad=true;}aiExpect($bad);}
 aiExpect(sb_ai_dates('2026-09-01','2026-09-30','2026-11-02')===['2026-09-01','2026-09-30']);
 $relative=sb_ai_period('en los ultimos 3 meses cuales son los productos menos vendidos ?','2026-09','2026-11-02',['from'=>'2026-02-31','to'=>'not-a-date']);
@@ -24,6 +26,10 @@ $fresh=sb_ai_advisor_plan('Dame un consejo para vender más','2026-10','2026-11-
 aiExpect(sb_ai_mode('Sin usar los datos, ¿cómo organizarías a mi equipo?')==='conversation');
 aiExpect(sb_ai_mode('¿Qué significa margen bruto?')==='conversation');
 aiExpect(sb_ai_conversation_context(['analysis'=>['from'=>'2026-99-99']],'2026-11-02')===null);
+$prepared=sb_ai_model_evidence(['focusProducts'=>[['net_cents'=>'523364','historical_cost_cents'=>null]],'current'=>['net_cents'=>23192801]]);
+aiExpect($prepared['focusProducts'][0]===['net_pen'=>'5233.64','historical_cost_pen'=>null]&&$prepared['current']['net_pen']==='231928.01');
+$rankAnswer=sb_ai_rank_answer(['period'=>['2026-08-01','2026-10-31'],'latestInvoice'=>'2026-10-23','ranking'=>['order'=>'asc','metric'=>'net_cents','rows'=>[['product'=>'Colección Perú','net_cents'=>523364,'units'=>44]]]]);
+aiExpect(str_contains($rankAnswer,'5,233.64')&&str_contains($rankAnswer,'23/10/2026')&&str_contains($rankAnswer,'01/08/2026 al 31/10/2026'));
 class AiDb{
  public $queries=[];function escape($s){return addslashes($s);}
  function query($sql){aiExpect(str_starts_with($sql,'SELECT '));aiExpect(str_contains($sql,'entity=3'));$this->queries[]=$sql;

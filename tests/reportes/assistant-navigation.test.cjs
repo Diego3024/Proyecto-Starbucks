@@ -11,14 +11,15 @@ class Element{
  setAttribute(k,v){this.attrs[k]=v;}append(...v){this.children.push(...v);}replaceChildren(...v){this.children=v;}focus(){}
  addEventListener(k,f){this.events[k]=f;}async fire(k,event={}){return this.events[k]?.({preventDefault(){},...event});}
 }
-function openPage(storage,area){
+function openPage(storage,area,options={}){
  const document={body:new Element('body'),createElement:tag=>new Element(tag)},listeners={};
- const requests=[];
+ const requests=[],navigations=[];
  const response={answer:'Vaso Siren: 8 unidades',evidence:{period:['2026-08-01','2026-10-31'],comparison:['2026-05-01','2026-07-31'],queriedAt:'2026-11-02T10:00:00-05:00',ranking:{order:'asc',metric:'units',rows:[{ref:'MER-SIREN-01',product:'Vaso Siren',units:8,net_cents:63521}]},sourcesConsulted:['Ventas','Stock']},sources:[{label:'Productos',url:'reportes.php?area=direccion'}]};
  const context={document,Intl,Date,FormData,AbortController,setTimeout,clearTimeout,location:{reload(){}},SB_BOOTSTRAP:{login:'miguel',area,meta:{entity:1,cutoff:'2026-10-23'},moduleRoot:'/dolibarr/custom/starbuckskpi',assistantConversationId:'same-user-session',assistantToken:'csrf'},SB:{ui:{context(){return {state:{period:'2026-10'}};}}},sessionStorage:storage,addEventListener:(k,f)=>listeners[k]=f,fetch:async()=>({ok:true,headers:{get(){return 'application/json';}},json:async()=>response})};
- context.fetch=async(url,options)=>{requests.push(Object.fromEntries(options.body.entries()));return {ok:true,headers:{get(){return 'application/json';}},json:async()=>response};};
+ context.URL=URL;context.isSecureContext=options.secure!==false;context.SB_BOOTSTRAP.assistantSecureUrl=options.secureUrl;context.location.assign=url=>navigations.push(url);
+ context.fetch=async(url,request)=>{requests.push(Object.fromEntries(request.body.entries()));return {ok:!options.fail,headers:{get(){return 'application/json';}},json:async()=>options.fail?{error:'Gemini tardó demasiado'}:response};};
  context.window=context;vm.createContext(context);for(const file of ['assistant-session.js','assistant.js'])vm.runInContext(fs.readFileSync(path.join(base,file),'utf8'),context);
- const [launcher,panel]=document.body.children;return {launcher,panel,controls:panel.controls,requests,response,leave:()=>listeners.pagehide()};
+ const [launcher,panel]=document.body.children;return {launcher,panel,controls:panel.controls,requests,response,navigations,leave:()=>listeners.pagehide()};
 }
 test('Actual assistant script restores the conversation and evidence after report navigation, and can start a fresh conversation',async()=>{
  const storage=new Storage(),first=openPage(storage,'direccion');await first.launcher.fire('click');first.controls.textarea.value='En los últimos 3 meses productos menos vendidos';await first.controls.form.fire('submit');
@@ -26,6 +27,17 @@ test('Actual assistant script restores the conversation and evidence after repor
  const second=openPage(storage,'operaciones');assert.equal(second.panel.hidden,false);assert.equal(second.controls['.ai-messages'].children.length,3);
  const answer=second.controls['.ai-messages'].children[2];assert.equal(answer.children[1].textContent,'Vaso Siren: 8 unidades');assert.ok(answer.children.some(e=>e.tag==='details'));
  await second.controls['#ai-clear'].fire('click');assert.equal(second.controls['.ai-messages'].children.length,1);second.leave();const third=openPage(storage,'ti');assert.equal(third.controls['.ai-messages'].children.length,1);
+});
+test('HTTP microphone offers the configured HTTPS route with current period; non-HTTPS targets are rejected',async()=>{
+ const page=openPage(new Storage(),'direccion',{secure:false,secureUrl:'https://192.168.41.133:8443/dolibarr/custom/starbuckskpi/reportes.php?area=direccion'});
+ assert.equal(page.controls['#ai-mic'].textContent,'Abrir HTTPS');await page.controls['#ai-mic'].fire('click');
+ const url=new URL(page.navigations[0]);assert.equal(url.protocol,'https:');assert.equal(url.searchParams.get('periodo'),'2026-10');assert.equal(page.requests.length,0);
+ const bad=openPage(new Storage(),'ti',{secure:false,secureUrl:'javascript:alert(1)'});await bad.controls['#ai-mic'].fire('click');assert.equal(bad.navigations.length,0);
+});
+test('Provider failure restores the question without adding failed turns to history or automatically resubmitting',async()=>{
+ const storage=new Storage(),page=openPage(storage,'direccion',{fail:true});page.controls.textarea.value='¿Qué consejo me darías?';await page.controls.form.fire('submit');
+ assert.equal(page.controls.textarea.value,'¿Qué consejo me darías?');assert.equal(page.requests.length,1);page.leave();
+ const next=openPage(storage,'operaciones');assert.equal(next.controls.textarea.value,'¿Qué consejo me darías?');assert.equal(next.requests.length,0);
 });
 test('Follow-up retains analysis period and product group across reports, migrates old evidence, and clear removes context',async()=>{
  const storage=new Storage(),first=openPage(storage,'direccion');first.controls.textarea.value='productos menos vendidos en los últimos 3 meses';await first.controls.form.fire('submit');first.leave();

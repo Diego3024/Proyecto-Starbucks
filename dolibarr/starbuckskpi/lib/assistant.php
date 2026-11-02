@@ -6,18 +6,23 @@ function sb_ai_config(){
 }
 function sb_ai_generate($config,$system,$question,$json=false){
     if(empty($config['key']))throw new RuntimeException('Falta configurar Gemini en el servidor.');
-    $model=$config['model']??'gemini-3.1-flash-lite';
+    $model=$json?($config['plannerModel']??$config['model']??'gemini-3.1-flash-lite'):($config['model']??'gemini-3.1-flash-lite');
     if(!preg_match('/^gemini-[a-z0-9.\-]+$/D',$model))throw new RuntimeException('Modelo no válido.');
-    $body=['system_instruction'=>['parts'=>[['text'=>$system]]],'contents'=>[['role'=>'user','parts'=>[['text'=>$question]]]],'generationConfig'=>['temperature'=>0.2,'maxOutputTokens'=>$json?1100:2600]];
+    $body=['system_instruction'=>['parts'=>[['text'=>$system]]],'contents'=>[['role'=>'user','parts'=>[['text'=>$question]]]],'generationConfig'=>['maxOutputTokens'=>$json?1100:2600]];
     if($json)$body['generationConfig']['responseMimeType']='application/json';
-    if($model==='gemini-3.1-flash-lite')$body['generationConfig']['thinkingConfig']=['thinkingLevel'=>'minimal'];
+    if(in_array($model,['gemini-3.1-flash-lite','gemini-3.5-flash-lite'],true))$body['generationConfig']['thinkingConfig']=['thinkingLevel'=>'minimal'];
+    $deadline=$config['_deadline']??microtime(true)+90;
     for($attempt=0;$attempt<2;$attempt++){
+        $remaining=(int)floor($deadline-microtime(true));
+        if($remaining<1)throw new RuntimeException('Gemini tardó demasiado en responder. Tu pregunta se conserva; puedes volver a enviarla.');
         $ch=curl_init('https://generativelanguage.googleapis.com/v1beta/models/'.$model.':generateContent');
-        curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>20,CURLOPT_HTTPHEADER=>['Content-Type: application/json','x-goog-api-key: '.$config['key']],CURLOPT_POSTFIELDS=>json_encode($body),CURLOPT_SSL_VERIFYPEER=>true]);
-        $raw=curl_exec($ch);$code=curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
-        if(!in_array($code,[502,503,504],true)||$attempt===1)break;
-        usleep(250000);
+        curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>min(8,$remaining),CURLOPT_TIMEOUT=>min(35,$remaining),CURLOPT_HTTPHEADER=>['Content-Type: application/json','x-goog-api-key: '.$config['key']],CURLOPT_POSTFIELDS=>json_encode($body),CURLOPT_SSL_VERIFYPEER=>true]);
+        $raw=curl_exec($ch);$code=curl_getinfo($ch,CURLINFO_HTTP_CODE);$errno=curl_errno($ch);curl_close($ch);
+        if(function_exists('dol_syslog')&&($errno||$code>=400))dol_syslog('Asesor Gemini: model='.$model.' HTTP='.$code.' curl='.$errno.' attempt='.($attempt+1),LOG_WARNING);
+        if(!sb_ai_retryable($code,$errno)||$attempt===1||$deadline-microtime(true)<3)break;
+        usleep(1000000+random_int(0,250000));
     }
+    if($raw===false&&$errno===28)throw new RuntimeException('Gemini tardó demasiado en responder. Tu pregunta se conserva; puedes volver a enviarla.');
     if($raw===false)throw new RuntimeException('No se pudo conectar con Gemini. Intenta nuevamente.');
     if($code===429)throw new RuntimeException('Se alcanzó el cupo de Gemini. Espera antes de volver a consultar.');
     if(in_array($code,[502,503,504],true))throw new RuntimeException('Gemini está temporalmente ocupado. Intenta nuevamente en unos momentos.');
@@ -27,6 +32,7 @@ function sb_ai_generate($config,$system,$question,$json=false){
     if(!$out)throw new RuntimeException('Gemini no devolvió una respuesta.');
     return $json?json_decode($out,true,512,JSON_THROW_ON_ERROR):$out;
 }
+function sb_ai_retryable($code,$errno){return in_array((int)$code,[408,500,502,503,504],true)||in_array((int)$errno,[6,7,28,52,56],true);}
 function sb_ai_dates($from,$to,$today){
     if(!is_string($from)||!is_string($to))throw new InvalidArgumentException('Indica fechas de inicio y fin válidas.');
     foreach([$from,$to]as$date){$d=DateTimeImmutable::createFromFormat('!Y-m-d',(string)$date);if(!$d||$d->format('Y-m-d')!==$date)throw new InvalidArgumentException('Fecha no válida.');}

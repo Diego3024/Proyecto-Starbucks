@@ -6,6 +6,8 @@
  panel.innerHTML='<header><div><strong>✦ Asesor de dirección</strong><small id="ai-status">Conversemos sobre tu negocio</small></div><button type="button" id="ai-close" aria-label="Cerrar asistente">×</button></header><div class="ai-messages" role="log" aria-live="polite"></div><div class="ai-suggestions"><button type="button">En los últimos 3 meses, ¿cuáles son los productos menos vendidos?</button><button type="button">¿Qué harías para vender más el próximo mes?</button><button type="button" id="ai-clear">Nueva conversación</button></div><form class="ai-form"><label for="ai-question">Consulta cifras, pide consejo o explora una idea</label><textarea id="ai-question" rows="2" maxlength="1500" placeholder="Ej.: ¿Cómo mejorarías la venta de estos productos?"></textarea><div><button type="button" id="ai-mic">🎙 Hablar</button><label class="ai-read"><input type="checkbox" id="ai-speak" checked> Leer respuesta</label><button type="submit" id="ai-send">Enviar</button></div></form><p class="ai-note">Datos académicos. Las cifras se respaldan con las fuentes permitidas de Dolibarr. Los consejos son propuestas. Gemini recibe tu consulta y resúmenes.</p>';
  document.body.append(launcher,panel);
  const messages=panel.querySelector('.ai-messages'),input=panel.querySelector('textarea'),status=panel.querySelector('#ai-status'),send=panel.querySelector('#ai-send'),mic=panel.querySelector('#ai-mic');
+ let secureUrl=null;try{const url=new URL(b.assistantSecureUrl);if(url.protocol==='https:'&&!url.username&&!url.password)secureUrl=url;}catch(_){}
+ if(!window.isSecureContext&&secureUrl){mic.textContent='Abrir HTTPS';mic.title='Abre los reportes con conexión segura para usar el micrófono';}
  let history=[],records=[],busy=false,recognition=null,listening=false,controller=null,leaving=false,restoring=true,pendingQuestion='',autoSubmitSpeech=false;
  let memory=null;try{memory=window.SBAssistantSession?.create(window.sessionStorage,b.assistantConversationId||b.login+':'+b.meta.entity);}catch(_){}
  const saved=memory?.load();
@@ -44,13 +46,13 @@
    const response=await fetch(b.moduleRoot+'/assistant.php',{method:'POST',credentials:'same-origin',body:form,signal:controller.signal});const type=response.headers.get('content-type')||'';if(!type.includes('application/json'))throw new Error('La sesión terminó o el servidor rechazó la consulta. Actualiza la página.');const data=await response.json();if(!response.ok)throw new Error(data.error||'No se pudo consultar.');
    conversationContext=contextOf(data)||conversationContext;message('assistant',data.answer,data,question);history.push({role:'user',text:question},{role:'assistant',text:data.answer});history=history.slice(-10);status.textContent='Respuesta recibida';
    if(!panel.hidden&&panel.querySelector('#ai-speak').checked&&window.speechSynthesis){const voice=new SpeechSynthesisUtterance(data.answer.replace(/[*#`]/g,''));voice.lang='es-PE';window.speechSynthesis.speak(voice);}
-  }catch(error){if(!leaving){message('assistant',error.name==='AbortError'?'La consulta tardó demasiado. Intenta nuevamente.':error.message);status.textContent='Consulta no completada';}}
+  }catch(error){if(!leaving){if(!input.value)input.value=question;message('assistant',error.name==='AbortError'?'La consulta tardó demasiado. Tu pregunta está lista para reenviar.':error.message);status.textContent='Consulta no completada';}}
   finally{clearTimeout(timeout);busy=false;pendingQuestion='';send.disabled=false;mic.disabled=false;controller=null;save();}
  });
  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
  mic.addEventListener('click',()=>{
   if(listening){recognition.stop();return;}
-  if(!window.isSecureContext){message('assistant','Para usar el micrófono abre Dolibarr mediante HTTPS con un certificado de confianza. Puedes escribir mientras tanto.');return;}
+  if(!window.isSecureContext){if(secureUrl){const state=window.SB?.ui?.context()?.state||{};if(state.period)secureUrl.searchParams.set('periodo',state.period);save();window.location.assign(secureUrl.href);}else message('assistant','Para usar el micrófono abre Dolibarr mediante HTTPS con un certificado de confianza. Puedes escribir mientras tanto.');return;}
   if(!SR){message('assistant','Este navegador no admite dictado. Usa Chrome o Edge compatible, o escribe tu pregunta.');return;}
   stop();autoSubmitSpeech=true;recognition=new SR();recognition.lang='es-PE';recognition.interimResults=true;recognition.continuous=false;let finalText='';
   recognition.onstart=()=>{listening=true;mic.textContent='■ Terminar';status.textContent='Escuchando… El dictado puede usar el servicio de voz del navegador';};
