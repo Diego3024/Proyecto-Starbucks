@@ -1,6 +1,7 @@
 <?php
 define('MAIN_DB_PREFIX','llx_');require __DIR__.'/../../dolibarr/starbuckskpi/lib/assistant.php';
 require __DIR__.'/../../dolibarr/starbuckskpi/lib/assistant-sources.php';
+require __DIR__.'/../../dolibarr/starbuckskpi/lib/assistant-advisor.php';
 function aiExpect($value){if(!$value)throw new RuntimeException('Assistant invariant failed');}
 foreach([['2026-02-30','2026-03-01'],['2026-10-01','2026-09-01'],['2026-11-01','2027-01-01']]as$dates){$bad=false;try{sb_ai_dates(...[...$dates,'2026-11-02']);}catch(InvalidArgumentException $e){$bad=true;}aiExpect($bad);}
 aiExpect(sb_ai_dates('2026-09-01','2026-09-30','2026-11-02')===['2026-09-01','2026-09-30']);
@@ -12,6 +13,17 @@ $year=sb_ai_period('últimos 3 meses','2026-01','2026-01-05');aiExpect($year['fr
 $leap=sb_ai_period('últimos tres meses','2024-01','2024-03-10');aiExpect($leap['from']==='2023-12-01'&&$leap['to']==='2024-02-29');
 $fallback=sb_ai_period('ventas del reporte','2026-09','2026-11-02',['from'=>'2026-09','to'=>'2026-09']);aiExpect($fallback['from']==='2026-09-01'&&$fallback['to']==='2026-09-30');
 aiExpect(sb_ai_rank_options('productos menos vendidos')['direction']==='asc');aiExpect(sb_ai_rank_options('menos vendidos por importe')['metric']==='net_cents');
+$context=sb_ai_conversation_context(['analysis'=>$relative+['product'=>'','ranking'=>['direction'=>'asc','metric'=>'units']],'focusRefs'=>['MER-SIREN-01',"unsafe' OR 1=1"]],'2026-11-02');
+aiExpect($context['focusRefs']===['MER-SIREN-01']);
+$follow=sb_ai_advisor_plan('que consejo me darias poder vender mas en el proximo mes ?','2026-10','2026-11-02',['from'=>'2026-10-01','to'=>'2026-10-31','product'=>'','intent'=>'analysis'],$context);
+aiExpect($follow['intent']==='advice'&&$follow['inheritedContext']&&$follow['from']==='2026-08-01'&&$follow['to']==='2026-10-31');
+aiExpect($follow['focusRefs']===['MER-SIREN-01']&&$follow['ranking']['direction']==='asc'&&$follow['planningHorizon']===['2026-12-01','2026-12-31']);
+$changed=sb_ai_advisor_plan('Analiza las ventas de septiembre','2026-10','2026-11-02',['from'=>'2026-09-01','to'=>'2026-09-30','intent'=>'analysis'],$context);
+aiExpect(!$changed['inheritedContext']&&$changed['from']==='2026-09-01'&&$changed['focusRefs']===[]);
+$fresh=sb_ai_advisor_plan('Dame un consejo para vender más','2026-10','2026-11-02',[],null);aiExpect($fresh['from']==='2026-08-01'&&$fresh['to']==='2026-10-31');
+aiExpect(sb_ai_mode('Sin usar los datos, ¿cómo organizarías a mi equipo?')==='conversation');
+aiExpect(sb_ai_mode('¿Qué significa margen bruto?')==='conversation');
+aiExpect(sb_ai_conversation_context(['analysis'=>['from'=>'2026-99-99']],'2026-11-02')===null);
 class AiDb{
  public $queries=[];function escape($s){return addslashes($s);}
  function query($sql){aiExpect(str_starts_with($sql,'SELECT '));aiExpect(str_contains($sql,'entity=3'));$this->queries[]=$sql;

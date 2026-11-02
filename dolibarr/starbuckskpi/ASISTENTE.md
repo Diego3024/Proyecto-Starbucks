@@ -1,4 +1,4 @@
-# Asistente transversal con evidencia
+# Asesor de dirección con evidencia
 
 Panel compartido por los reportes, con preguntas escritas, dictado por turnos
 en navegadores compatibles y lectura de respuesta. No es una llamada de voz
@@ -38,8 +38,27 @@ PRUEBA-YAPE-1SOL. El orden se calcula en SQL y se muestra junto a la respuesta.
 Las referencias exactas tienen prioridad; las coincidencias ambiguas requieren
 que el usuario elija un producto. No ejecuta SQL ni código del modelo.
 
-Una segunda petición explica la evidencia y propone acciones con plazo,
-indicador y revisión. La respuesta puede equivocarse: el panel conserva las
+El asesor distingue análisis de cifras, consejos de gestión y conversación
+empresarial general. No exige que cada pregunta corresponda a un reporte ni
+impone los encabezados HECHOS/INTERPRETACIÓN/PROPUESTA. Los consejos parten de
+la decisión del usuario y pueden incluir campañas, organización del equipo,
+pruebas pequeñas y criterios de revisión. El conocimiento general se permite
+para proponer opciones; las afirmaciones sobre el negocio requieren evidencia.
+
+Los seguimientos conservan un contexto estructurado de fechas, producto o grupo
+de referencias, además del historial textual, incluso al navegar entre áreas.
+Por ejemplo, después del ranking de agosto a octubre, «¿qué consejo me darías
+para vender más el próximo mes?» conserva esos tres meses y productos como
+base. El próximo mes es el horizonte de acción respecto a la fecha actual,
+no un reemplazo del período histórico. Una fecha explícita cambia la base y
+«Nueva conversación» borra el contexto. Sin contexto ni fechas, un consejo usa
+los últimos tres meses completos. Las conversaciones ya guardadas recuperan
+el contexto de su evidencia anterior. El servidor valida los parámetros y
+vuelve a consultar las cifras: nunca confía en importes enviados por el cliente.
+
+Las preguntas conceptuales o generales pueden responderse sin consultar datos
+comerciales. No ejecuta las acciones que recomienda. La respuesta puede
+equivocarse: el panel conserva las
 cifras originales del servidor en «Ver cifras consultadas en Dolibarr» y ofrece
 el enlace al reporte. Se distingue ausencia de registros de falta de demanda,
 se informa el último registro disponible y las recomendaciones no son hechos
@@ -60,9 +79,11 @@ información personal, secretos ni registros comerciales confidenciales.
 
 Verificación automatizada: `php tests/reportes/assistant.test.php` comprueba
 fechas inválidas/futuras, fuentes sin ventas nuevas pero con cobertura antigua,
-filtros de entidad, consultas de sólo lectura y aclaración de productos.
-La prueba en la VM usa una pregunta autenticada sobre producto y comparación
-mensual; no forma parte del CI, no requiere publicar credenciales ni usar cuota
+filtros de entidad, consultas de sólo lectura, aclaración de productos y el
+seguimiento de consejos con fechas y referencias heredadas. Las pruebas de
+navegación ejecutan el código del panel para comprobar la conservación y el
+borrado del contexto. La prueba en la VM usa consultas autenticadas y sus
+seguimientos; no forma parte del CI, no requiere publicar credenciales ni usar cuota
 durante las pruebas automáticas.
 
 HTTPS de la VM: `https://192.168.41.133:8443/dolibarr/`. El proxy local tiene un

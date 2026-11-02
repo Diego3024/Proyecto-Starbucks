@@ -13,10 +13,12 @@ class Element{
 }
 function openPage(storage,area){
  const document={body:new Element('body'),createElement:tag=>new Element(tag)},listeners={};
- const response={answer:'Vaso Siren: 8 unidades',evidence:{period:['2026-08-01','2026-10-31'],queriedAt:'2026-11-02T10:00:00-05:00',ranking:{order:'asc',metric:'units',rows:[{ref:'MER-SIREN-01',product:'Vaso Siren',units:8,net_cents:63521}]},sourcesConsulted:['Ventas','Stock']},sources:[{label:'Productos',url:'reportes.php?area=direccion'}]};
+ const requests=[];
+ const response={answer:'Vaso Siren: 8 unidades',evidence:{period:['2026-08-01','2026-10-31'],comparison:['2026-05-01','2026-07-31'],queriedAt:'2026-11-02T10:00:00-05:00',ranking:{order:'asc',metric:'units',rows:[{ref:'MER-SIREN-01',product:'Vaso Siren',units:8,net_cents:63521}]},sourcesConsulted:['Ventas','Stock']},sources:[{label:'Productos',url:'reportes.php?area=direccion'}]};
  const context={document,Intl,Date,FormData,AbortController,setTimeout,clearTimeout,location:{reload(){}},SB_BOOTSTRAP:{login:'miguel',area,meta:{entity:1,cutoff:'2026-10-23'},moduleRoot:'/dolibarr/custom/starbuckskpi',assistantConversationId:'same-user-session',assistantToken:'csrf'},SB:{ui:{context(){return {state:{period:'2026-10'}};}}},sessionStorage:storage,addEventListener:(k,f)=>listeners[k]=f,fetch:async()=>({ok:true,headers:{get(){return 'application/json';}},json:async()=>response})};
+ context.fetch=async(url,options)=>{requests.push(Object.fromEntries(options.body.entries()));return {ok:true,headers:{get(){return 'application/json';}},json:async()=>response};};
  context.window=context;vm.createContext(context);for(const file of ['assistant-session.js','assistant.js'])vm.runInContext(fs.readFileSync(path.join(base,file),'utf8'),context);
- const [launcher,panel]=document.body.children;return {launcher,panel,controls:panel.controls,leave:()=>listeners.pagehide()};
+ const [launcher,panel]=document.body.children;return {launcher,panel,controls:panel.controls,requests,response,leave:()=>listeners.pagehide()};
 }
 test('Actual assistant script restores the conversation and evidence after report navigation, and can start a fresh conversation',async()=>{
  const storage=new Storage(),first=openPage(storage,'direccion');await first.launcher.fire('click');first.controls.textarea.value='En los últimos 3 meses productos menos vendidos';await first.controls.form.fire('submit');
@@ -24,4 +26,13 @@ test('Actual assistant script restores the conversation and evidence after repor
  const second=openPage(storage,'operaciones');assert.equal(second.panel.hidden,false);assert.equal(second.controls['.ai-messages'].children.length,3);
  const answer=second.controls['.ai-messages'].children[2];assert.equal(answer.children[1].textContent,'Vaso Siren: 8 unidades');assert.ok(answer.children.some(e=>e.tag==='details'));
  await second.controls['#ai-clear'].fire('click');assert.equal(second.controls['.ai-messages'].children.length,1);second.leave();const third=openPage(storage,'ti');assert.equal(third.controls['.ai-messages'].children.length,1);
+});
+test('Follow-up retains analysis period and product group across reports, migrates old evidence, and clear removes context',async()=>{
+ const storage=new Storage(),first=openPage(storage,'direccion');first.controls.textarea.value='productos menos vendidos en los últimos 3 meses';await first.controls.form.fire('submit');first.leave();
+ // Emulate a conversation saved by the previous release without structured context.
+ for(const [key,value]of storage.map){const old=JSON.parse(value);delete old.context;storage.setItem(key,JSON.stringify(old));}
+ const second=openPage(storage,'ti');second.controls.textarea.value='¿Qué consejo me darías para vender más?';second.response.mode='advice';await second.controls.form.fire('submit');
+ const sent=JSON.parse(second.requests[0].context);assert.equal(sent.analysis.from,'2026-08-01');assert.equal(sent.analysis.to,'2026-10-31');assert.deepEqual(sent.focusRefs,['MER-SIREN-01']);
+ const answer=second.controls['.ai-messages'].children.at(-1),details=answer.children.find(e=>e.tag==='details');assert.ok(details);assert.equal(details.children.some(e=>e.tag==='table'),false);
+ await second.controls['#ai-clear'].fire('click');second.controls.textarea.value='Otra consulta';await second.controls.form.fire('submit');assert.equal(JSON.parse(second.requests[1].context),null);
 });
