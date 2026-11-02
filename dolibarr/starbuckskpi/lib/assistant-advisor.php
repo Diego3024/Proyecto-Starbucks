@@ -53,6 +53,11 @@ function sb_ai_model_evidence($value){
     }
     return $out;
 }
+function sb_ai_repeated_question($question,$history){
+    $normalize=fn($q)=>trim(preg_replace('/[^\pL\pN]+/u',' ',sb_ai_text($q)));
+    foreach(array_reverse($history)as$turn)if(($turn['role']??'')==='user')return $normalize($question)!==''&&$normalize($question)===$normalize($turn['text']??'');
+    return false;
+}
 function sb_ai_explicit_history_period($question,$mode){
     $q=sb_ai_text($question);
     if(preg_match('/ultimo|mes pasado|mes anterior|mes actual|este mes|hasta hoy|periodo seleccionado|reporte actual|\d{4}-\d{2}|\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|20\d{2})\b/u',$q)){

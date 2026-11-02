@@ -30,6 +30,8 @@ $prepared=sb_ai_model_evidence(['focusProducts'=>[['net_cents'=>'523364','histor
 aiExpect($prepared['focusProducts'][0]===['net_pen'=>'5233.64','historical_cost_pen'=>null]&&$prepared['current']['net_pen']==='231928.01');
 $rankAnswer=sb_ai_rank_answer(['period'=>['2026-08-01','2026-10-31'],'latestInvoice'=>'2026-10-23','ranking'=>['order'=>'asc','metric'=>'net_cents','rows'=>[['product'=>'Colección Perú','net_cents'=>523364,'units'=>44]]]]);
 aiExpect(str_contains($rankAnswer,'5,233.64')&&str_contains($rankAnswer,'23/10/2026')&&str_contains($rankAnswer,'01/08/2026 al 31/10/2026'));
+aiExpect(sb_ai_repeated_question('¿Qué consejo me darías?', [['role'=>'user','text'=>'que consejo me darias ?'],['role'=>'assistant','text'=>'Una recomendación anterior']]));
+aiExpect(!sb_ai_repeated_question('Otra pregunta',[['role'=>'user','text'=>'Una pregunta anterior']])&&!sb_ai_repeated_question('Hola',[]));
 class AiDb{
  public $queries=[];function escape($s){return addslashes($s);}
  function query($sql){aiExpect(str_starts_with($sql,'SELECT '));aiExpect(str_contains($sql,'entity=3'));$this->queries[]=$sql;

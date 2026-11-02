@@ -50,6 +50,9 @@ impone los encabezados HECHOS/INTERPRETACIÓN/PROPUESTA. Los consejos parten de
 la decisión del usuario y pueden incluir campañas, organización del equipo,
 pruebas pequeñas y criterios de revisión. El conocimiento general se permite
 para proponer opciones; las afirmaciones sobre el negocio requieren evidencia.
+Al repetir una pregunta de consejo, el servidor lo detecta sin depender del
+modelo y solicita profundizar una opción con un ejemplo y pasos, conservando
+las mismas fuentes y fechas.
 
 Los seguimientos conservan un contexto estructurado de fechas, producto o grupo
 de referencias, además del historial textual, incluso al navegar entre áreas.
