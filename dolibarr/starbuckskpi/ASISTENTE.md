@@ -1,21 +1,40 @@
-# Asistente de ventas con evidencia · primera versión
+# Asistente transversal con evidencia
 
 Panel compartido por los reportes, con preguntas escritas, dictado por turnos
 en navegadores compatibles y lectura de respuesta. No es una llamada de voz
 continua: Gemini Live queda para una fase posterior. El dictado usa el servicio
 del navegador y puede enviar audio a su proveedor. Requiere HTTPS confiable,
-permiso de micrófono y una acción del usuario. Conserva sólo los últimos turnos
-en memoria de la página; al navegar se pierde la conversación.
+permiso de micrófono y una acción del usuario. La conversación, evidencia,
+borrador y estado del panel se conservan en sessionStorage al cambiar de reporte
+en la misma pestaña y origen. La clave de almacenamiento usa un identificador
+opaco ligado a la sesión, usuario, entidad y permisos. Caduca tras dos horas de
+inactividad; «Nueva conversación» permite borrarla. No se reutiliza entre
+usuarios o sesiones. Las consultas pendientes se interrumpen al navegar y se
+conserva la pregunta para reenviarla, sin repetir consumo automáticamente.
 
-El endpoint requiere sesión Dolibarr, token CSRF, permiso del módulo y lectura
-de facturas (o administrador). La selección de área es contexto visual, no un
-permiso. Esta versión consulta únicamente facturación de ventas y productos;
-no afirma conocer stock, compras, caja o Tickets. No altera registros.
+El endpoint requiere usuario interno, sesión Dolibarr, token CSRF y permiso
+del módulo. Cada fuente comprueba sus propios permisos: facturas, stock y
+productos, pedidos, compras de proveedores y Tickets, o administrador. La
+selección de área es contexto visual, no un permiso ni un límite de consulta.
+Se consultan resúmenes de las tres áreas desde cualquier reporte. Fuentes sin
+permiso o no instaladas se identifican como indisponibles, nunca como cero.
+No se envían nombres de clientes, contactos, asuntos ni textos privados de
+incidencias. No altera registros.
 
-Gemini propone un producto y fechas en JSON. PHP valida fechas reales, máximo
-366 días y ausencia de fechas futuras. Ejecuta consultas SELECT fijas de la
+Gemini propone producto y fechas en JSON para las consultas generales; PHP
+resuelve los períodos relativos antes de validar esa propuesta. «Últimos N
+meses» significa N meses calendario completos anteriores al mes actual;
+«últimos N meses hasta hoy» incluye el mes actual y los N-1 anteriores.
+Se informa el rango exacto, aunque los datos terminen antes. Los rankings
+generales con período relativo se resuelven sin una primera petición al modelo.
+PHP valida fechas reales, máximo 366 días y ausencia de fechas futuras.
+Ejecuta consultas SELECT fijas de la
 entidad activa para calcular cifras netas/con IGV, unidades, comprobantes,
-comparativo, evolución mensual y destacados. Usa centavos para el dinero.
+comparativo, costo histórico cuando exista, recurrencia sin identidades,
+evolución mensual y rankings. Usa centavos para el dinero. «Menos vendidos»
+ordena por unidades ascendentes, salvo que se pida importe. Parte del catálogo
+vendible e incluye productos con cero ventas; excluye la referencia técnica
+PRUEBA-YAPE-1SOL. El orden se calcula en SQL y se muestra junto a la respuesta.
 Las referencias exactas tienen prioridad; las coincidencias ambiguas requieren
 que el usuario elija un producto. No ejecuta SQL ni código del modelo.
 
@@ -33,7 +52,7 @@ Leer únicamente por el usuario web y administradores (por ejemplo root:www-data
 El modelo predeterminado es `gemini-3.1-flash-lite`; confirmar disponibilidad
 y cuota en el proyecto Google. Maneja errores de conexión, cuota y respuesta
 vacía sin presentar respuestas simuladas. Hay un intervalo mínimo de ocho
-segundos entre consultas por sesión y contexto de cuatro mensajes como máximo.
+segundos entre consultas por sesión y contexto de diez mensajes como máximo.
 
 Las preguntas y resúmenes enviados a la API están sujetos a las condiciones
 del servicio gratuito. Usar sólo datos académicos no confidenciales; no enviar

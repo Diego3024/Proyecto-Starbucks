@@ -8,7 +8,7 @@ function sb_ai_generate($config,$system,$question,$json=false){
     if(empty($config['key']))throw new RuntimeException('Falta configurar Gemini en el servidor.');
     $model=$config['model']??'gemini-3.1-flash-lite';
     if(!preg_match('/^gemini-[a-z0-9.\-]+$/D',$model))throw new RuntimeException('Modelo no válido.');
-    $body=['system_instruction'=>['parts'=>[['text'=>$system]]],'contents'=>[['role'=>'user','parts'=>[['text'=>$question]]]],'generationConfig'=>['temperature'=>0.2,'maxOutputTokens'=>$json?700:1800]];
+    $body=['system_instruction'=>['parts'=>[['text'=>$system]]],'contents'=>[['role'=>'user','parts'=>[['text'=>$question]]]],'generationConfig'=>['temperature'=>0.2,'maxOutputTokens'=>$json?1100:2600]];
     if($json)$body['generationConfig']['responseMimeType']='application/json';
     if($model==='gemini-3.1-flash-lite')$body['generationConfig']['thinkingConfig']=['thinkingLevel'=>'minimal'];
     for($attempt=0;$attempt<2;$attempt++){
@@ -34,6 +34,44 @@ function sb_ai_dates($from,$to,$today){
     return [$from,$to];
 }
 function sb_ai_rows($db,$sql){$r=$db->query($sql);if(!$r)throw new RuntimeException('No se pudo consultar la fuente de Dolibarr.');$a=[];while($o=$db->fetch_object($r))$a[]=(array)$o;$db->free($r);return $a;}
+function sb_ai_text($text){return strtr(mb_strtolower($text),['á'=>'a','é'=>'e','í'=>'i','ó'=>'o','ú'=>'u','ü'=>'u']);}
+/** Resolve relative months before validating any optional model date proposal. */
+function sb_ai_period($question,$period,$today,$proposal=[]){
+    $q=sb_ai_text($question);$q=preg_replace('/\b(\d{1,2}|un|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s+ultimos?\s+mes(?:es)?\b/u','ultimos $1 meses',$q);$now=new DateTimeImmutable($today,new DateTimeZone('America/Lima'));
+    $start=$now->modify('first day of this month');$label='Período del reporte';
+    $numbers=['un'=>1,'uno'=>1,'dos'=>2,'tres'=>3,'cuatro'=>4,'cinco'=>5,'seis'=>6,'siete'=>7,'ocho'=>8,'nueve'=>9,'diez'=>10,'once'=>11,'doce'=>12];$n=null;
+    if(preg_match('/ultim[oa]s?\s+(\d{1,2}|un|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)\s+mes(?:es)?\b/u',$q,$m))$n=$numbers[$m[1]]??(int)$m[1];
+    elseif(preg_match('/ultimo\s+trimestre/u',$q))$n=3;
+    if($n!==null){
+        if($n<1||$n>12)throw new InvalidArgumentException('Puedes consultar entre uno y doce meses.');
+        $include=preg_match('/hasta hoy|incluy\w*\s+(?:el\s+)?mes actual|incluy\w*\s+(?:el\s+)?mes en curso/u',$q);
+        $from=$start->modify('-'.($include?$n-1:$n).' months');$to=$include?$now:$start->modify('-1 day');
+        $priorTo=$from->modify('-1 day');$priorFrom=$from->modify('-'.$n.' months');
+        return ['from'=>$from->format('Y-m-d'),'to'=>$to->format('Y-m-d'),'prior_from'=>$priorFrom->format('Y-m-d'),'prior_to'=>$priorTo->format('Y-m-d'),'periodLabel'=>$include?'Últimos '.$n.' meses incluyendo el actual hasta hoy':'Últimos '.$n.' meses calendario completos, anteriores al mes actual'];
+    }
+    if(preg_match('/hasta hoy|mes actual|este mes|mes en curso/u',$q)){$from=$start;$to=$now;$label='Mes actual hasta hoy';}
+    elseif(preg_match('/mes pasado|mes anterior/u',$q)&&!preg_match('/compar|respecto|frente/u',$q)){$from=$start->modify('-1 month');$to=$start->modify('-1 day');$label='Mes anterior completo';}
+    else{
+        $valid=false;
+        if(!empty($proposal['from'])&&!empty($proposal['to']))try{sb_ai_dates($proposal['from'],$proposal['to'],$today);$valid=true;}catch(InvalidArgumentException $e){}
+        if($valid){$from=new DateTimeImmutable($proposal['from']);$to=new DateTimeImmutable($proposal['to']);$label='Fechas solicitadas';}
+        else{$from=DateTimeImmutable::createFromFormat('!Y-m-d',$period.'-01');if(!$from||$from->format('Y-m')!==$period||$from>$now)$from=$start;$to=min($from->modify('last day of this month'),$now);}
+    }
+    $priorTo=$from->modify('-1 day');$days=$from->diff($to)->days+1;
+    $months=(($to->format('Y')-$from->format('Y'))*12+(int)$to->format('n')-(int)$from->format('n')+1);
+    $full=$from->format('d')==='01'&&$to->format('Y-m-d')===$to->modify('last day of this month')->format('Y-m-d');
+    $priorFrom=$full?$from->modify('-'.$months.' months'):$priorTo->modify('-'.($days-1).' days');
+    if(!empty($proposal['prior_from'])&&!empty($proposal['prior_to']))try{sb_ai_dates($proposal['prior_from'],$proposal['prior_to'],$today);$priorFrom=new DateTimeImmutable($proposal['prior_from']);$priorTo=new DateTimeImmutable($proposal['prior_to']);}catch(InvalidArgumentException $e){}
+    return ['from'=>$from->format('Y-m-d'),'to'=>$to->format('Y-m-d'),'prior_from'=>$priorFrom->format('Y-m-d'),'prior_to'=>$priorTo->format('Y-m-d'),'periodLabel'=>$label];
+}
+function sb_ai_permissions($user){
+    $has=fn($m,$a,$b='')=>(bool)$user->admin||$user->hasRight($m,$a,$b);
+    return ['sales'=>$has('facture','lire'),'stock'=>$has('stock','lire')&&$has('produit','lire'),'orders'=>$has('commande','lire'),'purchases'=>$has('fournisseur','commande','lire'),'tickets'=>$has('ticket','read'),'payments'=>$has('facture','lire')];
+}
+function sb_ai_rank_options($question){
+    $q=sb_ai_text($question);
+    return ['direction'=>preg_match('/menos vend|menor venta|peor vend|sin venta|no se.*vend/u',$q)?'asc':'desc','metric'=>preg_match('/importe|ingreso|factur|monto|dinero|soles/u',$q)?'net_cents':'units'];
+}
 function sb_ai_evidence($db,$entity,$plan,$today){
     $p=MAIN_DB_PREFIX;$entity=(int)$entity;
     [$from,$to]=sb_ai_dates($plan['from']??'', $plan['to']??'',$today);
@@ -50,10 +88,13 @@ function sb_ai_evidence($db,$entity,$plan,$today){
         $productFilter=' AND d.fk_product IN ('.implode(',',array_map('intval',array_column($matches,'rowid'))).')';
     }
     $base=" FROM {$p}facture f JOIN {$p}facturedet d ON d.fk_facture=f.rowid WHERE f.entity=$entity AND f.type=0 AND f.fk_statut IN (1,2)";
-    $totals=function($a,$b)use($db,$base,$productFilter){$a=$db->escape($a);$b=$db->escape($b);return sb_ai_rows($db,"SELECT COUNT(DISTINCT f.rowid) invoices,COALESCE(SUM(d.qty),0) units,ROUND(COALESCE(SUM(d.total_ht),0)*100) net_cents,ROUND(COALESCE(SUM(d.total_ttc),0)*100) gross_cents,MAX(f.datef) last_sale".$base." AND f.datef>='$a' AND f.datef<DATE_ADD('$b',INTERVAL 1 DAY)".$productFilter)[0];};
+    $totals=function($a,$b)use($db,$base,$productFilter){$a=$db->escape($a);$b=$db->escape($b);return sb_ai_rows($db,"SELECT COUNT(DISTINCT f.rowid) invoices,COALESCE(SUM(d.qty),0) units,ROUND(COALESCE(SUM(d.total_ht),0)*100) net_cents,ROUND(COALESCE(SUM(d.total_ttc),0)*100) gross_cents,CASE WHEN SUM(CASE WHEN COALESCE(d.buy_price_ht,0)<=0 THEN 1 ELSE 0 END)>0 THEN NULL ELSE ROUND(COALESCE(SUM(d.qty*d.buy_price_ht),0)*100) END historical_cost_cents,COUNT(DISTINCT f.fk_soc) customers,MAX(f.datef) last_sale".$base." AND f.datef>='$a' AND f.datef<DATE_ADD('$b',INTERVAL 1 DAY)".$productFilter)[0];};
     $a=$db->escape($from);$b=$db->escape($to);
     $months=sb_ai_rows($db,"SELECT DATE_FORMAT(f.datef,'%Y-%m') month,COUNT(DISTINCT f.rowid) invoices,SUM(d.qty) units,ROUND(SUM(d.total_ht)*100) net_cents".$base." AND f.datef>=DATE_SUB('$a',INTERVAL 6 MONTH) AND f.datef<DATE_ADD('$b',INTERVAL 1 DAY)".$productFilter." GROUP BY DATE_FORMAT(f.datef,'%Y-%m') ORDER BY month");
     $top=sb_ai_rows($db,"SELECT d.fk_product product_id,pr.ref,pr.label product,SUM(d.qty) units,ROUND(SUM(d.total_ht)*100) net_cents FROM {$p}facture f JOIN {$p}facturedet d ON d.fk_facture=f.rowid JOIN {$p}product pr ON pr.rowid=d.fk_product AND pr.entity=f.entity WHERE f.entity=$entity AND f.type=0 AND f.fk_statut IN (1,2) AND f.datef>='$a' AND f.datef<DATE_ADD('$b',INTERVAL 1 DAY) GROUP BY d.fk_product,pr.ref,pr.label ORDER BY net_cents DESC LIMIT 10");
+    $rank=($plan['ranking']['direction']??'desc')==='asc'?'ASC':'DESC';$metric=($plan['ranking']['metric']??'units')==='net_cents'?'net_cents':'units';
+    $ranking=sb_ai_rows($db,"SELECT pr.rowid product_id,pr.ref,pr.label product,COALESCE(v.units,0) units,COALESCE(v.net_cents,0) net_cents,COALESCE(v.invoices,0) invoices FROM {$p}product pr LEFT JOIN (SELECT d.fk_product,SUM(d.qty) units,ROUND(SUM(d.total_ht)*100) net_cents,COUNT(DISTINCT f.rowid) invoices".$base." AND f.datef>='$a' AND f.datef<DATE_ADD('$b',INTERVAL 1 DAY) GROUP BY d.fk_product) v ON v.fk_product=pr.rowid WHERE pr.entity=$entity AND pr.fk_product_type=0 AND pr.tosell=1 AND pr.ref<>'PRUEBA-YAPE-1SOL' ORDER BY $metric $rank,pr.ref ASC LIMIT 10");
+    $recurrence=sb_ai_rows($db,"SELECT COUNT(*) customers,COALESCE(SUM(x.purchases>1),0) recurring_customers FROM (SELECT f.fk_soc,COUNT(DISTINCT f.rowid) purchases".$base." AND f.datef>='$a' AND f.datef<DATE_ADD('$b',INTERVAL 1 DAY)".$productFilter." GROUP BY f.fk_soc) x")[0];
     $latest=sb_ai_rows($db,"SELECT MAX(datef) last_invoice FROM {$p}facture WHERE entity=$entity AND type=0 AND fk_statut IN (1,2)")[0];
-    return ['source'=>'Facturas normales validadas de Dolibarr y sus líneas','queriedAt'=>date(DATE_ATOM),'today'=>$today,'latestInvoice'=>$latest['last_invoice'],'currency'=>'PEN','amounts'=>'céntimos; neto sin IGV; facturado no equivale a cobrado','period'=>[$from,$to],'comparison'=>[$pf,$pt],'periodDays'=>(int)((strtotime($to)-strtotime($from))/86400)+1,'comparisonDays'=>(int)((strtotime($pt)-strtotime($pf))/86400)+1,'products'=>$matches,'current'=>$totals($from,$to),'prior'=>$totals($pf,$pt),'monthly'=>$months,'topProducts'=>$top,'notes'=>['Los meses sin filas no prueban falta de demanda: pueden faltar registros.','Los datos académicos son sintéticos. No prueban causas comerciales reales.','Stock, compras, caja e incidencias no están incluidos en esta consulta.']];
+    return ['source'=>'Facturas normales validadas de Dolibarr y sus líneas','queriedAt'=>date(DATE_ATOM),'today'=>$today,'latestInvoice'=>$latest['last_invoice'],'currency'=>'PEN','amounts'=>'céntimos; neto sin IGV; facturado no equivale a cobrado','period'=>[$from,$to],'periodLabel'=>$plan['periodLabel']??'Fechas solicitadas','comparison'=>[$pf,$pt],'periodDays'=>(int)((strtotime($to)-strtotime($from))/86400)+1,'comparisonDays'=>(int)((strtotime($pt)-strtotime($pf))/86400)+1,'products'=>$matches,'current'=>$totals($from,$to),'prior'=>$totals($pf,$pt),'monthly'=>$months,'topProducts'=>$top,'customerRecurrence'=>$recurrence,'ranking'=>['order'=>strtolower($rank),'metric'=>$metric,'scope'=>'Productos vendibles, excluido artículo técnico de prueba; incluye referencias sin ventas con cero unidades','rows'=>$ranking],'notes'=>['Los meses sin filas no prueban falta de demanda: pueden faltar registros.','Los datos académicos son sintéticos. No prueban causas comerciales reales.']];
 }
