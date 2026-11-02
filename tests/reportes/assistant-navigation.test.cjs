@@ -30,7 +30,7 @@ test('Actual assistant script restores the conversation and evidence after repor
 test('Follow-up retains analysis period and product group across reports, migrates old evidence, and clear removes context',async()=>{
  const storage=new Storage(),first=openPage(storage,'direccion');first.controls.textarea.value='productos menos vendidos en los últimos 3 meses';await first.controls.form.fire('submit');first.leave();
  // Emulate a conversation saved by the previous release without structured context.
- for(const [key,value]of storage.map){const old=JSON.parse(value);delete old.context;storage.setItem(key,JSON.stringify(old));}
+ for(const [key,value]of storage.map){const old=JSON.parse(value);delete old.context;old.messages.push({role:'assistant',text:'Consejo antiguo basado en octubre',question:'que consejo me darias poder vender mas en el proximo mes ?',data:{...first.response,evidence:{...first.response.evidence,period:['2026-10-01','2026-10-31']}}});storage.setItem(key,JSON.stringify(old));}
  const second=openPage(storage,'ti');second.controls.textarea.value='¿Qué consejo me darías para vender más?';second.response.mode='advice';await second.controls.form.fire('submit');
  const sent=JSON.parse(second.requests[0].context);assert.equal(sent.analysis.from,'2026-08-01');assert.equal(sent.analysis.to,'2026-10-31');assert.deepEqual(sent.focusRefs,['MER-SIREN-01']);
  const answer=second.controls['.ai-messages'].children.at(-1),details=answer.children.find(e=>e.tag==='details');assert.ok(details);assert.equal(details.children.some(e=>e.tag==='table'),false);
