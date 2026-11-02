@@ -4,7 +4,7 @@ require '../../main.inc.php';
 require_once __DIR__.'/lib/assistant.php';
 header('Content-Type: application/json; charset=utf-8');header('Cache-Control: private, no-store');header('X-Content-Type-Options: nosniff');
 function sb_ai_reply($data,$code=200){http_response_code($code);echo json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit;}
-if(!$user->hasRight('starbucksdashboards','read')||!($user->admin||$user->hasRight('facture','lire')))sb_ai_reply(['error'=>'No tienes permiso para consultar ventas.'],403);
+if(!empty($user->socid)||!$user->hasRight('starbucksdashboards','read')||!($user->admin||$user->hasRight('facture','lire')))sb_ai_reply(['error'=>'No tienes permiso para consultar ventas.'],403);
 if($_SERVER['REQUEST_METHOD']!=='POST')sb_ai_reply(['error'=>'Usa POST.'],405);
 $question=trim(GETPOST('question','restricthtml'));$period=GETPOST('period','alphanohtml');
 if(!$question||mb_strlen($question)>1500)sb_ai_reply(['error'=>'Escribe una pregunta de hasta 1.500 caracteres.'],400);

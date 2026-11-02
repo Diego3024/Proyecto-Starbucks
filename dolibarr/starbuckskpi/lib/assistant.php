@@ -10,11 +10,17 @@ function sb_ai_generate($config,$system,$question,$json=false){
     if(!preg_match('/^gemini-[a-z0-9.\-]+$/D',$model))throw new RuntimeException('Modelo no válido.');
     $body=['system_instruction'=>['parts'=>[['text'=>$system]]],'contents'=>[['role'=>'user','parts'=>[['text'=>$question]]]],'generationConfig'=>['temperature'=>0.2,'maxOutputTokens'=>$json?700:1800]];
     if($json)$body['generationConfig']['responseMimeType']='application/json';
-    $ch=curl_init('https://generativelanguage.googleapis.com/v1beta/models/'.$model.':generateContent');
-    curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>45,CURLOPT_HTTPHEADER=>['Content-Type: application/json','x-goog-api-key: '.$config['key']],CURLOPT_POSTFIELDS=>json_encode($body),CURLOPT_SSL_VERIFYPEER=>true]);
-    $raw=curl_exec($ch);$code=curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
+    if($model==='gemini-3.1-flash-lite')$body['generationConfig']['thinkingConfig']=['thinkingLevel'=>'minimal'];
+    for($attempt=0;$attempt<2;$attempt++){
+        $ch=curl_init('https://generativelanguage.googleapis.com/v1beta/models/'.$model.':generateContent');
+        curl_setopt_array($ch,[CURLOPT_POST=>true,CURLOPT_RETURNTRANSFER=>true,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>20,CURLOPT_HTTPHEADER=>['Content-Type: application/json','x-goog-api-key: '.$config['key']],CURLOPT_POSTFIELDS=>json_encode($body),CURLOPT_SSL_VERIFYPEER=>true]);
+        $raw=curl_exec($ch);$code=curl_getinfo($ch,CURLINFO_HTTP_CODE);curl_close($ch);
+        if(!in_array($code,[502,503,504],true)||$attempt===1)break;
+        usleep(250000);
+    }
     if($raw===false)throw new RuntimeException('No se pudo conectar con Gemini. Intenta nuevamente.');
     if($code===429)throw new RuntimeException('Se alcanzó el cupo de Gemini. Espera antes de volver a consultar.');
+    if(in_array($code,[502,503,504],true))throw new RuntimeException('Gemini está temporalmente ocupado. Intenta nuevamente en unos momentos.');
     if($code<200||$code>=300)throw new RuntimeException('Gemini no aceptó la solicitud (HTTP '.$code.'). Revisa la clave, modelo y cuota.');
     $data=json_decode($raw,true,512,JSON_THROW_ON_ERROR);$out='';
     foreach($data['candidates'][0]['content']['parts']??[] as$part)if(empty($part['thought']))$out.=$part['text']??'';
@@ -22,6 +28,7 @@ function sb_ai_generate($config,$system,$question,$json=false){
     return $json?json_decode($out,true,512,JSON_THROW_ON_ERROR):$out;
 }
 function sb_ai_dates($from,$to,$today){
+    if(!is_string($from)||!is_string($to))throw new InvalidArgumentException('Indica fechas de inicio y fin válidas.');
     foreach([$from,$to]as$date){$d=DateTimeImmutable::createFromFormat('!Y-m-d',(string)$date);if(!$d||$d->format('Y-m-d')!==$date)throw new InvalidArgumentException('Fecha no válida.');}
     if($from>$to||$to>$today||strtotime($to)-strtotime($from)>366*86400)throw new InvalidArgumentException('Usa un período de hasta 366 días, sin fechas futuras.');
     return [$from,$to];
