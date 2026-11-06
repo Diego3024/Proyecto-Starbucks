@@ -48,5 +48,7 @@ try{
  $system=sb_ai_advisor_system($plan['intent']);
  if($plan['intent']==='advice'&&sb_ai_repeated_question($question,$safeHistory))$system.=' Esta pregunta repite la anterior y el usuario ya recibió recomendaciones. Profundiza en UNA de las opciones anteriores con un ejemplo adaptado al negocio y pasos concretos para ejecutarla y evaluarla. No rehagas la lista anterior ni te limites a parafrasearla. Si falta una preferencia, ofrece un escenario explícito por validar y ayuda de inmediato.';
  $answer=$generalRank&&$plan['intent']==='analysis'&&$permissions['sales']?sb_ai_rank_answer($evidence):sb_ai_generate($cfg,$system,json_encode(['question'=>$question,'history'=>$safeHistory,'analysisContext'=>['intent'=>$plan['intent'],'inheritedContext'=>$plan['inheritedContext'],'planningHorizon'=>$plan['planningHorizon']],'EVIDENCIA'=>sb_ai_model_evidence($evidence)],JSON_UNESCAPED_UNICODE));
- sb_ai_reply(['answer'=>$answer,'mode'=>$plan['intent'],'context'=>sb_ai_response_context($plan,$evidence,$today),'evidence'=>$evidence,'sources'=>$sources]);
+ $response=['answer'=>$answer,'mode'=>$plan['intent'],'context'=>sb_ai_response_context($plan,$evidence,$today),'evidence'=>$evidence,'sources'=>$sources];
+ if(GETPOST('voice_evidence','int'))$response['liveEvidence']=sb_ai_model_evidence($evidence);
+ sb_ai_reply($response);
 }catch(InvalidArgumentException $e){sb_ai_reply(['error'=>$e->getMessage()],400);}catch(Throwable $e){sb_ai_reply(['error'=>$e instanceof RuntimeException?$e->getMessage():'No se pudo interpretar la consulta. Intenta indicar producto y fechas.'],503);}

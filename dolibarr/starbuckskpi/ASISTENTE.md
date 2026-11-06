@@ -1,8 +1,9 @@
 # Asesor de dirección con evidencia
 
-Panel compartido por los reportes, con preguntas escritas, dictado por turnos
-en navegadores compatibles y lectura de respuesta. No es una llamada de voz
-continua: Gemini Live queda para una fase posterior. El dictado usa el servicio
+Panel compartido por los reportes, con preguntas escritas, dictado y voz en
+vivo. «Dictar» escribe la pregunta para revisarla y enviarla; «Voz en vivo»
+abre una conversación bidireccional con Gemini 3.8 Live, con audio nativo e
+interrupciones. El usuario puede terminarla con el mismo botón. El dictado usa el servicio
 del navegador y puede enviar audio a su proveedor. Requiere HTTPS confiable,
 permiso de micrófono y una acción del usuario. La conversación, evidencia,
 borrador y estado del panel se conservan en sessionStorage al cambiar de reporte
@@ -20,6 +21,19 @@ Se consultan resúmenes de las tres áreas desde cualquier reporte. Fuentes sin
 permiso o no instaladas se identifican como indisponibles, nunca como cero.
 No se envían nombres de clientes, contactos, asuntos ni textos privados de
 incidencias. No altera registros.
+
+En vivo, el audio pasa directamente del navegador a Gemini por una conexión
+WebSocket. El servidor entrega sólo una credencial temporal de un uso, limitada
+al modelo de voz y con
+un minuto para iniciar; la clave API nunca llega al navegador. Las sesiones
+terminan al cerrar el panel, navegar, pulsar terminar o cumplir diez minutos.
+La transcripción disponible se muestra en el chat; puede contener errores.
+Si el modelo necesita información, llama una herramienta que consulta el
+endpoint existente de Dolibarr con sesión, CSRF y permisos por fuente. Los
+resultados incluyen evidencia y fuentes; no se ejecuta SQL del modelo. La voz
+puede tardar mientras se consulta, y las peticiones fallidas se informan sin
+inventar datos. El estado de conversación de texto se mantiene en la pestaña;
+al cambiar de reporte debe iniciarse una nueva sesión de voz.
 
 Gemini propone producto y fechas en JSON para las consultas generales; PHP
 resuelve los períodos relativos antes de validar esa propuesta. «Últimos N
