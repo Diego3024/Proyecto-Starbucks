@@ -44,10 +44,14 @@ try {
 }
 if(GETPOST('datos','int')) { header('Content-Type: application/json; charset=utf-8'); print json_encode($data,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);exit; }
 $root=rtrim(dirname($_SERVER['SCRIPT_NAME']),'/');
-$version='2.5.0';
+$version='2.8.0';
 $asset=function($file)use($root){return $root.'/'.$file.'?v='.substr(hash_file('sha256',__DIR__.'/'.$file),0,12);};
 $data['area']=$area;$data['page']=$page;$data['login']=$user->login;$data['erpHome']=DOL_URL_ROOT.'/index.php';$data['assets']=$root.'/portal/'.$area.'/';
 $data['moduleRoot']=$root;$data['logo']=$asset('img/starbucks-logo.png');
+$data['assistantToken']=newToken();
+$data['assistantConversationId']=hash('sha256',session_id().':'.$user->id.':'.$conf->entity.':'.serialize($user->rights));
+$secureOrigin=rtrim(getenv('SB_ASSISTANT_SECURE_ORIGIN')?:($conf->global->SB_ASSISTANT_SECURE_ORIGIN??''),'/');$secureParts=parse_url($secureOrigin);
+if($secureParts&&($secureParts['scheme']??'')==='https'&&!empty($secureParts['host'])&&!array_intersect(['user','pass','path','query','fragment'],array_keys($secureParts)))$data['assistantSecureUrl']=$secureOrigin.$root.'/reportes.php?'.http_build_query(['area'=>$area,'reporte'=>$page,'periodo'=>GETPOST('periodo','alphanohtml')]);
 $h=function($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');};
 $nonce=function_exists('getNonce') ? ' nonce="'.$h(getNonce()).'"' : '';
 $css=array('base.css','layout.css','components.css');
@@ -81,5 +85,9 @@ foreach($beforePage as $file) print '<script defer'.$nonce.' src="'.$h($asset('p
 foreach($moduleScripts as $file) print '<script defer'.$nonce.' src="'.$h($asset($file)).'"></script>';
 if(!$esAcademica) print '<script defer'.$nonce.' src="'.$h($asset('portal/'.$area.'/js/'.end($scriptsAfter))).'"></script>';
 print '<script defer'.$nonce.' src="'.$h($asset('portal/finish.js')).'"></script>';
+print '<link rel="stylesheet" href="'.$h($asset('portal/assistant.css')).'">';
+print '<script defer'.$nonce.' src="'.$h($asset('portal/assistant-session.js')).'"></script>';
+print '<script defer'.$nonce.' src="'.$h($asset('portal/assistant-live.js')).'"></script>';
+print '<script defer'.$nonce.' src="'.$h($asset('portal/assistant.js')).'"></script>';
 ?></head><body data-page="<?php print $h($page); ?>"<?php if($esAcademica) print ' data-academica="1"'; ?>><div id="app"><p class="data-state">Preparando datos de Dolibarr…</p></div><noscript>Active JavaScript para consultar los reportes.</noscript></body></html>
 <?php $db->close(); ?>

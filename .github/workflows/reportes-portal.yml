@@ -40,6 +40,8 @@ jobs:
           bash -n scripts/dev/copiar-reportes.sh scripts/reportes-peru/instalar_modulo.sh
           python3 scripts/dev/package-reportes.py
           python3 tests/reportes/package.test.py
+      - name: Evidencia del asistente sin credenciales ni red
+        run: docker run --rm -v "$PWD:/app:ro" -w /app php:8.3-cli php tests/reportes/assistant.test.php
       - name: Sintaxis JavaScript y cálculos del portal
         run: |
           find dolibarr/starbuckskpi/portal -name '*.js' -print0 | xargs -0 -n1 node --check
