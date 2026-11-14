@@ -184,8 +184,8 @@
           }
           state[pair[0]] = this.value;
           updateState();
-          // Ventas del día y kárdex se leen del servidor por fecha / producto y almacén: se vuelven a pedir.
-          if ((currentPage.id === "sales" && pair[0] === "date") || (currentPage.id === "ledger" && (pair[0] === "product" || pair[0] === "warehouse"))) location.reload();
+          // Ventas y caja se leen del servidor por fecha; el kárdex, por producto y almacén.
+          if (((currentPage.id === "sales" || currentPage.id === "cash") && pair[0] === "date") || (currentPage.id === "ledger" && (pair[0] === "product" || pair[0] === "warehouse"))) location.reload();
           else render();
         });
     });
@@ -385,6 +385,7 @@
       var u = new URL(location.href); u.searchParams.set("sbr", "1"); location.replace(u); return;
     }
     if (id === "sales" && f.fecha) state.date = f.fecha;
+    if (id === "cash" && f.fecha) state.date = f.fecha;
     SB.charts.init();
     document.addEventListener("click", function (e) {
       if (!e.target.closest(".export-control")) closeExport();

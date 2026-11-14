@@ -33,7 +33,9 @@
   if (B.area === 'direccion') config.categories = B.payload.categories;
   if (B.area === 'operaciones') {
     const receiptDates = (B.payload.data.cash || []).map(r => r.date).sort();
-    config.defaultDate = B.page === 'cash' && receiptDates.length ? receiptDates[receiptDates.length - 1] : (['sales', 'ledger'].includes(B.page) ? B.meta.lastSaleDate : B.meta.today);
+    config.defaultDate = B.page === 'cash'
+      ? ((B.meta.filter || {}).fecha || (receiptDates.length ? receiptDates[receiptDates.length - 1] : B.meta.today))
+      : (['sales', 'ledger'].includes(B.page) ? B.meta.lastSaleDate : B.meta.today);
     config.dates = ['stock', 'expiry'].includes(B.page) ? [B.meta.today] : B.payload.dates;
     config.warehouses = B.payload.warehouses;
     config.defaultWarehouse = 'all';

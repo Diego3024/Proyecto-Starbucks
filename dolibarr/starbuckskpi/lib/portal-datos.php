@@ -135,16 +135,30 @@ function sb_portal_sales($db, $entity, $products, $ranges = null)
     usort($sales,fn($a,$b)=>strcmp($a['date'],$b['date'])?:($a['lineId']<=>$b['lineId']));
     return array('sales'=>$sales,'customers'=>$customers);
 }
-function sb_portal_cobros($db,$entity,$warehouseNames)
+function sb_portal_cobro_fecha_reciente($db,$entity)
+{
+    $p=MAIN_DB_PREFIX;
+    $rows=sb_portal_rows($db,"SELECT MAX(cp.datep) latest FROM {$p}paiement_facture pf
+        JOIN {$p}paiement cp ON cp.rowid=pf.fk_paiement AND cp.entity=".(int)$entity."
+        JOIN {$p}facture f ON f.rowid=pf.fk_facture AND f.entity=cp.entity
+        WHERE f.entity=".(int)$entity." AND f.fk_statut IN (1,2) AND f.type=0");
+    return !empty($rows[0]['latest']) ? substr($rows[0]['latest'],0,10) : null;
+}
+function sb_portal_cobros($db,$entity,$warehouseNames,$date=null)
 {
     $p=MAIN_DB_PREFIX;$cohort=sb_portal_table($db,'sbpe_venta')&&sb_portal_table($db,'sbpe_sede');
     $join=$cohort ? ' LEFT JOIN sbpe_venta v ON v.fk_facture=f.rowid LEFT JOIN sbpe_sede s ON s.id=v.sede_id AND s.entity=f.entity' : '';
     $warehouse=$cohort ? 'COALESCE(s.fk_entrepot,w.warehouse,0)' : 'COALESCE(w.warehouse,0)';
+    $dateFilter='';
+    if(is_string($date)&&preg_match('/^\\d{4}-\\d{2}-\\d{2}$/D',$date)){
+        $safeDate=$db->escape($date);
+        $dateFilter=" AND cp.datep >= '".$safeDate."' AND cp.datep < DATE_ADD('".$safeDate."', INTERVAL 1 DAY)";
+    }
     $rows=sb_portal_rows($db,"SELECT pf.rowid,cp.rowid payment_id,cp.ref payment_ref,cp.datep,pf.amount,pm.code method_code,f.ref invoice_ref,$warehouse warehouse
         FROM {$p}paiement_facture pf JOIN {$p}paiement cp ON cp.rowid=pf.fk_paiement AND cp.entity=$entity
         JOIN {$p}facture f ON f.rowid=pf.fk_facture AND f.entity=cp.entity LEFT JOIN {$p}c_paiement pm ON pm.id=cp.fk_paiement
         LEFT JOIN (SELECT fk_facture,CASE WHEN COUNT(DISTINCT NULLIF(fk_warehouse,0))=1 AND COUNT(*)=COUNT(NULLIF(fk_warehouse,0)) THEN MIN(fk_warehouse) ELSE NULL END warehouse FROM {$p}facturedet GROUP BY fk_facture) w ON w.fk_facture=f.rowid $join
-        WHERE f.entity=$entity AND f.fk_statut IN (1,2) AND f.type=0 ORDER BY cp.datep,pf.rowid");
+        WHERE f.entity=$entity AND f.fk_statut IN (1,2) AND f.type=0$dateFilter ORDER BY cp.datep,pf.rowid");
     $methods=array('LIQ'=>array('cash','Efectivo'),'CB'=>array('card','Tarjeta'),'VIR'=>array('transfer','Transferencia'),'CHQ'=>array('cheque','Cheque'));
     $groups=array();
     foreach($rows as$r){
@@ -168,7 +182,7 @@ function sb_portal_operaciones($db, $entity, $catalog, $sales, $today, $page = '
     foreach ($warehouseRows as $r) { $warehouseNames[(string)$r['rowid']]=$r['ref'].($r['lieu'] ? ' · '.$r['lieu'] : ''); $warehouses[]=array('id'=>(string)$r['rowid'],'name'=>$warehouseNames[(string)$r['rowid']]); }
     $data = array('products'=>array_values($products),'sales'=>array(),'cash'=>array(),'stock'=>array(),'ledger'=>array(),'inventory'=>array(),'orders'=>array(),'expiry'=>array());
     $dates = array($today=>true);
-    if($need('cash')){$data['cash']=sb_portal_cobros($db,$entity,$warehouseNames);foreach($data['cash']as$r)$dates[$r['date']]=true;}
+    if($need('cash')){$data['cash']=sb_portal_cobros($db,$entity,$warehouseNames,$f['fecha']??null);foreach($data['cash']as$r)$dates[$r['date']]=true;}
     if($need('sales')) foreach ($sales as $r) {
         $product = $products[$r['productId']] ?? null;
         $data['sales'][] = array_merge($r,array('id'=>$r['id'].'-'.$r['lineId'],'invoiceId'=>$r['id'],'warehouseName'=>$warehouseNames[$r['warehouse']] ?? 'Sin almacén asignado',
@@ -364,6 +378,11 @@ function sb_portal_dataset($db,$entity,$area,$page='',$f=array())
     elseif($area==='operaciones'){
         $catalog=sb_portal_catalog($db,$entity);
         $sales=array();
+        if(!$all && $page==='cash'){
+            $cashDate=(!empty($f['fecha']) && $f['fecha']<=$today) ? $f['fecha'] : sb_portal_cobro_fecha_reciente($db,$entity);
+            $f['fecha']=$cashDate ?: $today;
+            $meta['filter']['fecha']=$f['fecha'];
+        }
         if($all || $page==='sales'){
             $date=(!empty($f['fecha']) && $f['fecha']<=$today) ? $f['fecha'] : $max;
             $sales=sb_portal_sales($db,$entity,$catalog['products'],$all ? null : array(array($date,$date)))['sales'];
