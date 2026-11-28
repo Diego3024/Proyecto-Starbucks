@@ -54,12 +54,17 @@ sudo chown -R www-data:www-data "$DOLIBARR_HTDOCS/custom/starbuckskpi" "$DOLIBAR
    - **Starbucks Dashboards / Reportes Starbucks** (`starbuckskpi`)
    - **Demo Mercado Pago / Storefront Bridge** (`demomercadopago`, necesario para el puente `storefront.php` con la página web, aunque no configures pagos reales)
 
-### 3.2. Cargar tablas de locales y datos académicos (opcional si no importas dump)
-Si tu base de datos Dolibarr está vacía, importa el respaldo `.sql` del equipo o ejecuta los scripts incluidos:
+### 3.2. Cargar tablas de locales web y datos académicos (opcional si no importas el respaldo SQL completo)
+Si tu base de datos Dolibarr es nueva, importa el respaldo `.sql` del equipo (que incluye las cargas de datos académicos, el menú SQL de reportes y la segmentación de sedes activas) o ejecuta los scripts incluidos:
 ```bash
-# Tablas de 7 sedes de Lima para la tienda web
+# Crea la tabla de locales web por departamento y los registros iniciales del puente web
+bash dolibarr/demomercadopago/instalar_locales.sh
+# O manualmente:
 mysql -u root -p dolibarr < dolibarr/demomercadopago/sql/locales_web.sql
+# Datos académicos de ejemplo (si no se importa un dump completo):
+mysql -u root -p dolibarr < dolibarr/seed-academic-sales.sql
 ```
+> **Nota:** Al activar el módulo `starbuckskpi` desde **Inicio → Configuración → Módulos/Aplicaciones**, Dolibarr registra automáticamente el menú superior **Reportes Starbucks** y los permisos de lectura. Si ya estaba activo antes de copiar los archivos nuevos, desactívalo y vuelve a activarlo una vez para refrescar menús y derechos.
 
 ### 3.3. Configurar la API Key de Gemini para el Asesor IA (fuera de Git y htdocs)
 El chatbot del portal de reportes (`custom/starbuckskpi/assistant.php`) lee su clave desde `/opt/project/runtime/assistant-config.json` (o la ruta definida en la variable de entorno `SB_ASSISTANT_CONFIG`):

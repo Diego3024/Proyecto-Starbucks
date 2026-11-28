@@ -17,20 +17,21 @@
  if(!conversationContext)for(const record of [...(saved?.messages||[])].reverse()){conversationContext=contextOf(record.data,record.question);if(conversationContext)break;}
  function save(){if(!restoring&&!leaving)memory?.save({messages:records,history:history.slice(-10),context:conversationContext,open:!panel.hidden,draft:input.value,speak:panel.querySelector('#ai-speak').checked,pending:busy,pendingQuestion});}
  function choices(block,data,question){for(const choice of data.choices||[]){const button=document.createElement('button');button.type='button';button.textContent=choice.label+' · '+choice.ref;button.addEventListener('click',()=>{input.value=question+' Producto exacto: '+choice.ref;panel.querySelector('form').requestSubmit();});block.append(button);}}
- function scenarioCard(block,text,question){
-  const q=(question||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-  const isSim=/simul|escenari|contingenc|nino|desastre|huayco|sismo|paro|bloqueo|corte|crisis|grafico|reporte|dashboard/.test(q);
-  if(!isSim)return;
-  const s=window.SB_ACTIVE_SCENARIO||{nombre:'Simulación de contingencia (Base sept. 2026)',zonas:'Lima y provincias',supuestos:{pedidos:-20,ticket:-5,costo:15,delivery:12},ventaBase:182151,ventaEsc:138435,contribBase:97451,contribEsc:58100,margenBase:53.5,margenEsc:42.0,acciones:[]};
+ function scenarioCard(block,text,question,data){
+  const s=data?.scenario||null;
+  if(!s||!(Number(s.baseSales)>0||Number(s.simSales)>0))return;
   const wrap=document.createElement('div');
   wrap.style.cssText='margin-top:10px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;';
   const title=document.createElement('div');
-  title.style.cssText='font-weight:700;font-size:12.5px;color:#006241;margin-bottom:8px;';
-  title.textContent='Mini-dashboard de simulación: '+s.nombre;
+  title.style.cssText='font-weight:700;font-size:12.5px;color:#006241;margin-bottom:4px;';
+  title.textContent='Mini-dashboard de simulación: '+s.name;
+  const sub=document.createElement('div');
+  sub.style.cssText='font-size:11px;color:#475569;margin-bottom:8px;';
+  sub.textContent=(s.sedeLabel||'Todas las sedes activas')+' · '+(s.baseLabel||'Últimos 30 días');
   const kpis=document.createElement('div');
   kpis.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;font-size:11.5px;';
-  const fmtM=v=>'S/ '+Math.round(v).toLocaleString('es-PE');
-  [['Venta 30d',fmtM(s.ventaEsc)],['Contribución',fmtM(s.contribEsc)],['Margen',s.margenEsc+' %']].forEach(([k,v])=>{
+  const fmtM=v=>(Number(v)<0?'-':'')+'S/ '+Math.abs(Math.round(Number(v)||0)).toLocaleString('es-PE');
+  [['Venta 30d',fmtM(s.simSales)],['Contribución',fmtM(s.simContrib)],['Margen',Number(s.simMargin||0).toFixed(1)+' %']].forEach(([k,v])=>{
     const c=document.createElement('div');c.style.cssText='background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:6px;text-align:center;';
     c.innerHTML='<div style="color:#64748b;font-size:10.5px">'+k+'</div><div style="font-weight:700;color:#0f172a">'+v+'</div>';
     kpis.append(c);
@@ -42,17 +43,20 @@
   btn.style.cssText='width:100%;background:#006241;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-weight:600;font-size:12px;cursor:pointer;';
   btn.addEventListener('click',()=>{
     if(!window.jspdf?.jsPDF){alert('jsPDF no está disponible.');return;}
+    const fullSc=(window.SB_ACTIVE_SCENARIO&&window.SB_ACTIVE_SCENARIO.name===s.name)?window.SB_ACTIVE_SCENARIO:s;
+    const baseMargin=Number(fullSc.baseMargin ?? (Number(s.baseSales)>0?(Number(s.baseContrib)/Number(s.baseSales))*100:0)).toFixed(1);
     const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
     doc.setFontSize(15);doc.setTextColor(0,98,65);
     doc.text('Starbucks Perú · Reporte Ejecutivo de Contingencia',14,18);
     doc.setFontSize(10);doc.setTextColor(71,85,105);
-    doc.text('Escenario: '+s.nombre+' | Zonas: '+s.zonas,14,25);
-    doc.text('Generado por Asesor de dirección · '+new Date().toLocaleString('es-PE'),14,31);
+    doc.text('Escenario: '+s.name,14,25);
+    doc.text('Alcance: '+(s.sedeLabel||'Todas las sedes')+' | '+(s.baseLabel||'Últimos 30 días'),14,31);
+    doc.text('Generado por Asesor de dirección · '+new Date().toLocaleString('es-PE'),14,37);
     if(doc.autoTable){
-      doc.autoTable({startY:36,head:[['Indicador (30 días)','Base sept. 2026','Escenario simulado']],body:[['Venta neta',fmtM(s.ventaBase),fmtM(s.ventaEsc)],['Contribución neta',fmtM(s.contribBase),fmtM(s.contribEsc)],['Margen de contribución',s.margenBase+' %',s.margenEsc+' %']],headStyles:{fillColor:[0,98,65]}});
+      doc.autoTable({startY:42,head:[['Indicador (30 días)',s.baseLabel||'Base','Escenario simulado']],body:[['Venta neta',fmtM(s.baseSales),fmtM(s.simSales)],['Contribución neta',fmtM(s.baseContrib),fmtM(s.simContrib)],['Margen de contribución',baseMargin+' %',Number(s.simMargin||0).toFixed(1)+' %']],headStyles:{fillColor:[0,98,65]}});
       let y=doc.lastAutoTable.finalY+8;
-      if(s.acciones?.length){
-        doc.autoTable({startY:y,head:[['Área','Horizonte','Acción recomendada','KPI medible']],body:s.acciones.map(a=>[a.area,a.plazo,a.accion,a.kpi]),headStyles:{fillColor:[15,23,42]},styles:{fontSize:8}});
+      if(Array.isArray(fullSc.actions)&&fullSc.actions.length){
+        doc.autoTable({startY:y,head:[['Área','Horizonte','Acción recomendada','KPI medible']],body:fullSc.actions,headStyles:{fillColor:[15,23,42]},styles:{fontSize:8}});
         y=doc.lastAutoTable.finalY+8;
       }
       doc.setFontSize(11);doc.setTextColor(0,98,65);doc.text('Recomendación del Asesor IA:',14,y);
@@ -62,19 +66,19 @@
     }
     doc.save('Reporte_Contingencia_'+(s.id||'simulacion')+'.pdf');
   });
-  wrap.append(title,kpis,chBox,btn);
+  wrap.append(title,sub,kpis,chBox,btn);
   block.append(wrap);
   if(typeof Chart!=='undefined'){
     try{
       new Chart(cv.getContext('2d'),{
         type:'bar',
-        data:{labels:['Venta neta','Contribución'],datasets:[{label:'Base (S/)',data:[s.ventaBase,s.contribBase],backgroundColor:'#94a3b8',borderRadius:4},{label:'Escenario (S/)',data:[s.ventaEsc,s.contribEsc],backgroundColor:s.contribEsc<s.contribBase?'#d97706':'#006241',borderRadius:4}]},
+        data:{labels:['Venta neta','Contribución'],datasets:[{label:s.baseLabel||'Base (S/)',data:[s.baseSales,s.baseContrib],backgroundColor:'#94a3b8',borderRadius:4},{label:s.name,data:[s.simSales,s.simContrib],backgroundColor:Number(s.simContrib)<Number(s.baseContrib)?'#d97706':'#006241',borderRadius:4}]},
         options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{beginAtZero:true,ticks:{font:{size:9}}}}}
       });
     }catch(e){}
   }
  }
- function message(role,text,data=null,question=''){const block=document.createElement('div');block.className='ai-message ai-'+role;const label=document.createElement('strong');label.textContent=role==='user'?'Tú':'Asistente';const content=document.createElement('p');content.textContent=text;block.append(label,content);messages.append(block);records.push({role,text,data,question});if(data){if(role==='assistant')scenarioCard(block,text,question);facts(block,data);choices(block,data,question);}messages.scrollTop=messages.scrollHeight;save();return block;}
+ function message(role,text,data=null,question=''){const block=document.createElement('div');block.className='ai-message ai-'+role;const label=document.createElement('strong');label.textContent=role==='user'?'Tú':'Asistente';const content=document.createElement('p');content.textContent=text;block.append(label,content);messages.append(block);records.push({role,text,data,question});if(data){if(role==='assistant')scenarioCard(block,text,question,data);facts(block,data);choices(block,data,question);}messages.scrollTop=messages.scrollHeight;save();return block;}
  let live=null;
  function stop(){autoSubmitSpeech=false;if(recognition)recognition.stop();if(window.speechSynthesis)window.speechSynthesis.cancel();if(live?.isActive())live.stop();}
  function toggle(open,focus=true){panel.hidden=!open;launcher.hidden=open;launcher.setAttribute('aria-expanded',String(open));if(focus){if(open)input.focus();else{stop();launcher.focus();}}save();}
@@ -86,7 +90,7 @@
  if(window.SBAssistantLive&&liveButton){
   live=window.SBAssistantLive.create({root:b.moduleRoot,token:b.assistantToken,status:text=>status.textContent=text,changed:on=>{liveButton.textContent=on?'■ Terminar voz':'◉ Voz en vivo';liveButton.setAttribute('aria-pressed',String(on));mic.disabled=on;send.disabled=on;},
    transcript:(role,text)=>{message(role,text);history.push({role,text});history=history.slice(-10);save();},
-   query:async(question,signal)=>{const state=window.SB?.ui?.context()?.state||{},form=new FormData();form.set('token',b.assistantToken);form.set('action','ask');form.set('question',question);form.set('period',state.period||state.date?.slice(0,7)||b.meta.cutoff.slice(0,7));form.set('history',JSON.stringify(history.slice(-10)));form.set('context',JSON.stringify(conversationContext));form.set('voice_evidence','1');
+   query:async(question,signal)=>{const state=window.SB?.ui?.context()?.state||{},form=new FormData();form.set('token',b.assistantToken);form.set('action','ask');form.set('question',question);form.set('period',state.period||state.date?.slice(0,7)||b.meta.cutoff.slice(0,7));form.set('history',JSON.stringify(history.slice(-10)));form.set('context',JSON.stringify(conversationContext));form.set('voice_evidence','1');if(window.SB_ACTIVE_SCENARIO&&window.SB_ACTIVE_SCENARIO.id!=='base')form.set('scenario',JSON.stringify(window.SB_ACTIVE_SCENARIO));
     const response=await fetch(b.moduleRoot+'/assistant.php',{method:'POST',credentials:'same-origin',body:form,signal});const data=await response.json();if(!response.ok)throw Error(data.error||'No se pudo consultar Dolibarr.');
     conversationContext=contextOf(data)||conversationContext;if(data.evidence)message('assistant','Cifras consultadas en Dolibarr.',data,question);save();return {respuesta:data.answer,evidencia:data.liveEvidence||null,fuentes:data.sources||[],aclaracion:data.choices||[]};}
   });
@@ -111,6 +115,7 @@
   e.preventDefault();const question=input.value.trim();if(!question||busy)return;stop();busy=true;pendingQuestion=question;send.disabled=true;mic.disabled=true;status.textContent='Preparando tu respuesta…';message('user',question);input.value='';save();controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),110000);
   try{const state=window.SB?.ui?.context()?.state||{};const form=new FormData();form.set('token',b.assistantToken);form.set('action','ask');form.set('question',question);form.set('period',state.period||state.date?.slice(0,7)||b.meta.cutoff.slice(0,7));form.set('history',JSON.stringify(history.slice(-10)));
    form.set('context',JSON.stringify(conversationContext));
+   if(window.SB_ACTIVE_SCENARIO&&window.SB_ACTIVE_SCENARIO.id!=='base')form.set('scenario',JSON.stringify(window.SB_ACTIVE_SCENARIO));
    const response=await fetch(b.moduleRoot+'/assistant.php',{method:'POST',credentials:'same-origin',body:form,signal:controller.signal});const type=response.headers.get('content-type')||'';if(!type.includes('application/json'))throw new Error('La sesión terminó o el servidor rechazó la consulta. Actualiza la página.');const data=await response.json();if(!response.ok)throw new Error(data.error||'No se pudo consultar.');
    conversationContext=contextOf(data)||conversationContext;message('assistant',data.answer,data,question);history.push({role:'user',text:question},{role:'assistant',text:data.answer});history=history.slice(-10);status.textContent='Respuesta recibida';
    if(!panel.hidden&&panel.querySelector('#ai-speak').checked&&window.speechSynthesis){const voice=new SpeechSynthesisUtterance(data.answer.replace(/[*#`]/g,''));voice.lang='es-PE';window.speechSynthesis.speak(voice);}

@@ -14,10 +14,37 @@ function sb_ai_conversation_context($raw,$today){
     foreach(array_slice(is_array($raw['focusRefs']??null)?$raw['focusRefs']:[],0,10)as$ref)if(is_string($ref)&&preg_match('/^[\pL\pN_.\-]{1,100}$/u',$ref))$context['focusRefs'][]=$ref;
     return $context;
 }
-function sb_ai_mode($question,$proposal=[]){
+function sb_ai_sanitize_scenario($raw){
+    if(!is_array($raw)||empty($raw['name'])||!is_string($raw['name']))return null;
+    $num=fn($k,$min,$max)=>max($min,min($max,(float)($raw[$k]??0)));
+    $baseSales=$num('baseSales',0,1e11);
+    $simSales=$num('simSales',0,1e11);
+    $baseContrib=$num('baseContrib',-1e11,1e11);
+    $simContrib=$num('simContrib',-1e11,1e11);
+    if($baseSales<=0&&$simSales<=0)return null;
+    return [
+        'id'=>mb_substr(preg_replace('/[^a-zA-Z0-9_\-]/','',(string)($raw['id']??'custom')),0,60),
+        'name'=>mb_substr(trim((string)$raw['name']),0,140),
+        'sedeLabel'=>mb_substr(trim((string)($raw['sedeLabel']??'Todas las sedes activas')),0,100),
+        'baseLabel'=>mb_substr(trim((string)($raw['baseLabel']??'Últimos 30 días')),0,120),
+        'isFallback'=>!empty($raw['isFallback']),
+        'volPct'=>$num('volPct',-100,100),
+        'ticketPct'=>$num('ticketPct',-100,100),
+        'costPct'=>$num('costPct',-100,100),
+        'delivPct'=>$num('delivPct',-100,100),
+        'baseSales'=>$baseSales,
+        'simSales'=>$simSales,
+        'baseContrib'=>$baseContrib,
+        'simContrib'=>$simContrib,
+        'simMargin'=>$num('simMargin',-200,100),
+    ];
+}
+function sb_ai_mode($question,$proposal=[],$scenario=null){
+    if(is_array($scenario)&&!empty($scenario['name']))return 'advice';
     $q=sb_ai_text($question);
     if(preg_match('/sin (?:usar )?(?:los )?datos|conceptualmente|que (?:es|significa)\b|(?:explica|explicame).*(?:concepto|liderazgo|gestion)/u',$q))return 'conversation';
     if(sb_ai_is_contingency_question($question))return 'advice';
+    if(sb_ai_is_historical_data_query($question))return 'analysis';
     if(preg_match('/\b(consej\w*|estrateg\w*|recomiend\w*|recomenda\w*|propon\w*|prop[oó]n\w*|sugier\w*|campan\w*|plan\w*|lider\w*|motivar\w*)\b|(?:como|que puedo|que podemos|que debo|que deberia|que se puede).*(?:hacer|vend|aument|mejor|organiz|decid|prioriz|enfrent|mitig|actuar|responder)|poder vender|vender mas|venderemos|pronostic|proyect/u',$q))return 'advice';
     if(preg_match('/en general|sin (?:usar )?(?:los )?datos|conceptualmente|que (?:es|significa)\b|como (?:liderar|organizar|motivar)/u',$q))return 'conversation';
     return in_array($proposal['intent']??'', ['analysis','advice','conversation'],true)?$proposal['intent']:'analysis';
@@ -69,8 +96,8 @@ function sb_ai_explicit_history_period($question,$mode){
     }
     return false;
 }
-function sb_ai_advisor_plan($question,$period,$today,$proposal,$previous){
-    $mode=sb_ai_mode($question,$proposal);$context=sb_ai_conversation_context($previous,$today);
+function sb_ai_advisor_plan($question,$period,$today,$proposal,$previous,$scenario=null){
+    $mode=sb_ai_mode($question,$proposal,$scenario);$context=sb_ai_conversation_context($previous,$today);
     $explicit=sb_ai_explicit_history_period($question,$mode);$q=sb_ai_text($question);
     $newTopic=preg_match('/cambiemos de tema|otra consulta|en general|sin (?:usar )?(?:los )?datos|conceptualmente/u',$q);
     $inherit=$context&&!$explicit&&!$newTopic;
@@ -95,9 +122,9 @@ function sb_ai_advisor_plan($question,$period,$today,$proposal,$previous){
     }
     return $plan;
 }
-function sb_ai_advisor_system($mode,$question=''){
-    $role='Eres un asesor de dirección y gestión para una cadena de cafeterías retail en Perú (Starbucks Perú, con sedes segmentadas en Lima y provincias como Piura, Trujillo, Chiclayo, Arequipa y Cusco). Usa conocimiento práctico de gestión retail, compras, logística, finanzas y operaciones para proponer opciones realistas, viables y medibles. REGLA ESTRICTA DE GIRO DE NEGOCIO: somos una operación retail de cafeterías; jamás propongas actividades ajenas al giro ni fantasiosas como plantar cultivos propios, hacer agricultura, construir fábricas o infraestructura energética propia. Para afirmaciones específicas del negocio y cifras usa exclusivamente EVIDENCIA calculada en el servidor. No conviertas opiniones, supuestos o metas en hechos. No ejecutes acciones.';
-    $contingency=$mode==='advice'?(' '.sb_ai_contingency_playbook($question)):'';
+function sb_ai_advisor_system($mode,$question='',$scenario=null){
+    $role='Eres un asesor de dirección y gestión para una cadena de cafeterías retail en Perú (Starbucks Perú) operando sobre Dolibarr ERP y tienda web. Usa conocimiento práctico de gestión retail, compras, logística, finanzas y operaciones para proponer opciones realistas, viables y medibles. REGLA ESTRICTA DE GIRO DE NEGOCIO: somos una operación retail de cafeterías; jamás propongas actividades ajenas al giro ni fantasiosas como plantar cultivos propios, hacer agricultura, construir fábricas o infraestructura energética propia. Para afirmaciones específicas del negocio y cifras históricas usa exclusivamente EVIDENCIA calculada en el servidor; si existe SCENARIO_SIMULADO, cita exactamente sus cifras indicando claramente que son resultados de simulación y no hechos históricos. No ejecutes acciones.';
+    $contingency=($mode==='advice'&&(is_array($scenario)||sb_ai_is_contingency_question($question)))?(' '.sb_ai_contingency_playbook($question,$scenario)):'';
     $style=$mode==='advice'
         ?$contingency.' Da consejo directo: empieza por lo que priorizarías y por qué, conectado con la situación simulada o los productos que veníamos tratando. No abras con un recuento contable ni repitas el ranking entero. Adapta la extensión a la pregunta; normalmente 3 a 5 recomendaciones prácticas y medibles bastan. Ante incertidumbre ofrece alternativas realistas. Si repite la pregunta, profundiza o concreta lo anterior; no recicles la misma respuesta. Puedes cerrar con una sola pregunta útil si falta una restricción como presupuesto, sedes afectadas o duración estimada del evento. No impongas encabezados HECHOS/INTERPRETACIÓN/PROPUESTA. No prometas resultados. Presupuesto, descuentos, metas y responsables no registrados son propuestas por validar; no inventes márgenes por SKU ni conversión de canales. Si no hay eventos de visitas, define cómo empezar a medir conversión.'
         :($mode==='conversation'?' Responde con naturalidad a la pregunta de gestión o concepto dentro del contexto realista de retail de cafeterías. No necesitas un informe ni una cifra de Dolibarr para explicar buenas prácticas generales. No inventes información específica de la empresa ni obligues al usuario a elegir un reporte.':' Responde primero a la consulta analítica con las cifras necesarias. Para un ranking usa el orden de ranking.rows, nombra la métrica e incluye los ceros. No agregues un plan estratégico si no lo pidieron.');

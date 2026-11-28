@@ -422,7 +422,31 @@ function sb_portal_dataset($db,$entity,$area,$page='',$f=array())
             foreach(array('tickets','payments','audits','notifications','emails') as $k) $payload[$k]=array();
         }
     }
-    elseif($area==='anticipar')$payload=array();
+    elseif($area==='anticipar'){
+        // Resumen ligero SQL-nativo de los últimos 30 días por sede/almacén activo (<30 ms, evita OOM de datos-academicos.php)
+        $endDate=$max ?: $today;
+        $startDate=(new DateTime($endDate))->modify('-29 days')->format('Y-m-d');
+        $cohort=sb_portal_table($db,'sbpe_venta') && sb_portal_table($db,'sbpe_sede');
+        $join=$cohort ? ' LEFT JOIN sbpe_venta v ON v.fk_facture=f.rowid LEFT JOIN sbpe_sede s ON s.id=v.sede_id AND s.entity=f.entity' : '';
+        $whExpr=$cohort ? 'COALESCE(d.fk_warehouse,s.fk_entrepot,0)' : 'COALESCE(d.fk_warehouse,0)';
+        $whRows=sb_portal_rows($db,"SELECT rowid,ref,lieu FROM {$p}entrepot WHERE entity=$entity AND statut=1 ORDER BY rowid");
+        $whNames=array('0'=>'Sin almacén asignado');
+        foreach($whRows as $wr){$whNames[(string)$wr['rowid']]=$wr['lieu'] ?: $wr['ref'];}
+        $agg=sb_portal_rows($db,"SELECT $whExpr AS wh_id, COUNT(DISTINCT f.rowid) AS tickets, SUM(d.total_ht) AS sales, SUM(CASE WHEN COALESCE(d.buy_price_ht,0)>0 THEN d.qty*d.buy_price_ht ELSE d.total_ht*0.405 END) AS cost FROM {$p}facture f JOIN {$p}facturedet d ON d.fk_facture=f.rowid $join WHERE f.entity=$entity AND f.type=0 AND f.fk_statut IN (1,2) AND f.datef>='".$db->escape($startDate)."' AND f.datef<='".$db->escape($endDate)."' GROUP BY $whExpr");
+        $totSales=0.0;$totCost=0.0;$totTickets=0;$bySede=array();$sedesList=array();
+        foreach($agg as $ar){
+            $wid=(string)$ar['wh_id'];$s=round((float)$ar['sales'],2);$c=round((float)$ar['cost'],2);$t=(int)$ar['tickets'];
+            $totSales+=$s;$totCost+=$c;$totTickets+=$t;
+            $lbl=$whNames[$wid] ?? ('Almacén #'.$wid);
+            $bySede[$wid]=array('id'=>$wid,'label'=>$lbl,'sales'=>$s,'cost'=>$c,'tickets'=>$t);
+            $sedesList[]=array('id'=>$wid,'label'=>$lbl);
+        }
+        $payload=array('escenariosBase'=>array(
+            'startDate'=>$startDate,'endDate'=>$endDate,'deliveryPct'=>0.06,
+            'total'=>array('sales'=>round($totSales,2),'cost'=>round($totCost,2),'tickets'=>$totTickets),
+            'bySede'=>$bySede,'sedes'=>$sedesList
+        ));
+    }
     else throw new InvalidArgumentException('Área inválida.');
     return array('meta'=>$meta,'payload'=>$payload);
 }

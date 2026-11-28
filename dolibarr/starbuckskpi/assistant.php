@@ -18,6 +18,7 @@ if(!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D',$period))$period=substr($today,0,7);
 $history=json_decode(GETPOST('history','none')?:'[]',true);$safeHistory=[];
 foreach(array_slice(is_array($history)?$history:[],-10)as$h)if(is_array($h)&&in_array($h['role']??'',['user','assistant'],true))$safeHistory[]=['role'=>$h['role'],'text'=>mb_substr((string)($h['text']??''),0,2400)];
 $rawContext=GETPOST('context','none');$previousContext=sb_ai_conversation_context(is_string($rawContext)&&strlen($rawContext)<=12000?json_decode($rawContext,true):null,$today);
+$rawScenario=GETPOST('scenario','none');$activeScenario=sb_ai_sanitize_scenario(is_string($rawScenario)&&strlen($rawScenario)<=8000?json_decode($rawScenario,true):null);
 session_write_close();
 try{
  $cfg=sb_ai_config();$cfg['_deadline']=microtime(true)+90;
@@ -27,7 +28,7 @@ try{
  $generalConversation=sb_ai_mode($question)==='conversation';
  $proposal=$relativeRank?['intent'=>'analysis','product'=>'','supported'=>true]:($generalConversation?['intent'=>'conversation','supported'=>true]:sb_ai_generate($cfg,$planning,json_encode(['question'=>$question,'history'=>$safeHistory,'previousContext'=>$previousContext]),true));
  if(!is_array($proposal))$proposal=[];
- $plan=sb_ai_advisor_plan($question,$period,$today,$proposal,$previousContext);
+ $plan=sb_ai_advisor_plan($question,$period,$today,$proposal,$previousContext,$activeScenario);
  if(($proposal['supported']??true)===false&&$plan['intent']==='analysis')sb_ai_reply(['answer'=>'Puedo ayudarte a interpretar el negocio y pensar decisiones de ventas, gestión, marketing y operaciones. Para afirmar cifras específicas necesito una fuente disponible; dime qué decisión o situación quieres trabajar.','sources'=>[],'context'=>$previousContext]);
  if($plan['intent']==='conversation'){
   $answer=sb_ai_generate($cfg,sb_ai_advisor_system('conversation',$question),json_encode(['question'=>$question,'history'=>$safeHistory,'today'=>$today,'previousContext'=>$previousContext,'EVIDENCIA'=>null],JSON_UNESCAPED_UNICODE));
@@ -45,10 +46,10 @@ try{
  $links=['sales'=>'area=direccion&reporte=products','stock'=>'area=operaciones&reporte=stock','orders'=>'area=operaciones&reporte=orders','purchases'=>'area=operaciones&reporte=orders','payments'=>'area=ti&reporte=consistency','tickets'=>'area=ti&reporte=tickets'];$sources=[];
  foreach($names as$id=>$name)if(($id==='sales'&&$permissions['sales'])||(($evidence['crossSources'][$id]['status']??'')==='available'))$sources[]=['label'=>$name,'url'=>'reportes.php?'.$links[$id].'&periodo='.substr($plan['from'],0,7)];
  $evidence['sourcesConsulted']=array_column($sources,'label');
- $system=sb_ai_advisor_system($plan['intent'],$question);
+ $system=sb_ai_advisor_system($plan['intent'],$question,$activeScenario);
  if($plan['intent']==='advice'&&sb_ai_repeated_question($question,$safeHistory))$system.=' Esta pregunta repite la anterior y el usuario ya recibió recomendaciones. Profundiza en UNA de las opciones anteriores con un ejemplo adaptado al negocio y pasos concretos para ejecutarla y evaluarla. No rehagas la lista anterior ni te limites a parafrasearla. Si falta una preferencia, ofrece un escenario explícito por validar y ayuda de inmediato.';
- $answer=$generalRank&&$plan['intent']==='analysis'&&$permissions['sales']?sb_ai_rank_answer($evidence):sb_ai_generate($cfg,$system,json_encode(['question'=>$question,'history'=>$safeHistory,'analysisContext'=>['intent'=>$plan['intent'],'inheritedContext'=>$plan['inheritedContext'],'planningHorizon'=>$plan['planningHorizon']],'EVIDENCIA'=>sb_ai_model_evidence($evidence)],JSON_UNESCAPED_UNICODE));
- $response=['answer'=>$answer,'mode'=>$plan['intent'],'context'=>sb_ai_response_context($plan,$evidence,$today),'evidence'=>$evidence,'sources'=>$sources];
+ $answer=$generalRank&&$plan['intent']==='analysis'&&$permissions['sales']?sb_ai_rank_answer($evidence):sb_ai_generate($cfg,$system,json_encode(['question'=>$question,'history'=>$safeHistory,'analysisContext'=>['intent'=>$plan['intent'],'inheritedContext'=>$plan['inheritedContext'],'planningHorizon'=>$plan['planningHorizon']],'SCENARIO_SIMULADO'=>$activeScenario,'EVIDENCIA'=>sb_ai_model_evidence($evidence)],JSON_UNESCAPED_UNICODE));
+ $response=['answer'=>$answer,'mode'=>$plan['intent'],'context'=>sb_ai_response_context($plan,$evidence,$today),'evidence'=>$evidence,'sources'=>$sources,'scenario'=>$activeScenario];
  if(GETPOST('voice_evidence','int'))$response['liveEvidence']=sb_ai_model_evidence($evidence);
  sb_ai_reply($response);
 }catch(InvalidArgumentException $e){sb_ai_reply(['error'=>$e->getMessage()],400);}catch(Throwable $e){sb_ai_reply(['error'=>$e instanceof RuntimeException?$e->getMessage():'No se pudo interpretar la consulta. Intenta indicar producto y fechas.'],503);}
