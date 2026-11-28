@@ -8,7 +8,7 @@
  * - Expone window.SB_ACTIVE_SCENARIO como fuente única de verdad para el Asesor IA, gráfico inline y reporte PDF.
  */
 (function () {
-  var SB = window.SB_APP;
+  var SB = window.SB || window.SB_APP;
   if (!SB) return;
 
   var SCENARIOS = [
@@ -360,7 +360,7 @@
   }
 
   function getLiveBootstrapBase() {
-    var B = window.SB_PORTAL_BOOTSTRAP;
+    var B = window.SB_BOOTSTRAP || window.SB_PORTAL_BOOTSTRAP;
     if (B && B.payload && B.payload.escenariosBase && B.payload.escenariosBase.total) {
       return B.payload.escenariosBase;
     }
@@ -463,15 +463,22 @@
         '</div>' +
       '</div>';
 
-    // Montar dentro del layout del portal si existe SB.renderShell, si no directo en #app
-    if (typeof SB.renderShell === 'function') {
-      SB.renderShell({ title: 'Simulación de escenarios', subtitle: 'Contingencias, desastres naturales y escenarios de demanda sobre datos de Dolibarr', content: bodyHtml });
-    } else if (typeof SB.mount === 'function') {
-      SB.mount(bodyHtml);
-    } else {
-      root.innerHTML = '<div style="max-width:1180px;margin:0 auto;padding:18px;font-family:Arial,sans-serif;">' + bodyHtml + '</div>';
+    // Montar dentro del shell oficial del portal Anticipar (conserva barra lateral verde Starbucks)
+    function mountDirect() {
+      var target = document.getElementById('report-content') || root;
+      target.innerHTML = '<div style="max-width:1180px;margin:0 auto;padding:6px 0;font-family:Arial,sans-serif;">' + bodyHtml + '</div>';
+      bindControls();
     }
 
+    if (SB.ui && typeof SB.ui.mount === 'function') {
+      SB.ui.mount('escenarios', function () {
+        return '<div style="max-width:1180px;margin:0 auto;padding:6px 0;font-family:Arial,sans-serif;">' + bodyHtml + '</div>';
+      }, bindControls);
+      return;
+    }
+    mountDirect();
+
+    function bindControls() {
     var elSede = document.getElementById('sb-sede-select');
     var elVol = document.getElementById('sl-vol');
     var elTkt = document.getElementById('sl-ticket');
@@ -650,6 +657,7 @@
     }
 
     updateAll();
+    }
   }
 
   if (document.readyState === 'loading') {
