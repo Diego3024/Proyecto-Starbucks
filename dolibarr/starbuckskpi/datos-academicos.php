@@ -11,6 +11,10 @@ require_once __DIR__.'/lib/reportes-datos.php';
 if (!$user->hasRight('starbucksdashboards', 'read')) {
     accessforbidden();
 }
+// Libera el bloqueo de sesión inmediatamente para no congelar la navegación entre reportes
+if (session_status() === PHP_SESSION_ACTIVE) {
+    session_write_close();
+}
 if (function_exists('ini_get') && (int) ini_get('memory_limit') > 0 && (int) ini_get('memory_limit') < 512) @ini_set('memory_limit', '512M');
 header('Content-Type: application/json; charset=UTF-8');
 header('X-Content-Type-Options: nosniff');

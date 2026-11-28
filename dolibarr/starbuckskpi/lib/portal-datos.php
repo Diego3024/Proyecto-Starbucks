@@ -355,11 +355,38 @@ function sb_portal_month_bounds($period)
  * $page: página pedida; $f: filtros GET ya validados (periodo, comparar, fecha, producto, almacen).
  * Alta dirección recibe solo el período elegido y su comparación; Ventas del día, solo la fecha; Kárdex, solo un producto y almacén.
  */
+function sb_portal_db_fingerprint($db,$entity)
+{
+    $p=MAIN_DB_PREFIX;$entity=(int)$entity;
+    $f=sb_portal_rows($db,"SELECT COUNT(*) c,COALESCE(MAX(rowid),0) m,COALESCE(MAX(tms),'') t FROM {$p}facture WHERE entity=$entity")[0];
+    $s=sb_portal_rows($db,"SELECT COUNT(*) c,COALESCE(MAX(rowid),0) m FROM {$p}stock_mouvement WHERE entity=$entity")[0];
+    $pay=sb_portal_rows($db,"SELECT COUNT(*) c,COALESCE(MAX(rowid),0) m FROM {$p}paiement WHERE entity=$entity")[0];
+    return $f['c'].':'.$f['m'].':'.$f['t'].'|'.$s['c'].':'.$s['m'].'|'.$pay['c'].':'.$pay['m'];
+}
 function sb_portal_dataset($db,$entity,$area,$page='',$f=array())
 {
     $entity=(int)$entity;if($entity<1)throw new InvalidArgumentException('Entidad inválida.');
     $p=MAIN_DB_PREFIX;
     $today=(new DateTime('now',new DateTimeZone('America/Lima')))->format('Y-m-d');
+    // Caché comprimida con invalidación automática por huella de BD (evita recalcular 30,000+ líneas en cada cambio de pestaña)
+    $cacheScope=($area==='direccion'&&in_array($page,array('overview','sales','products','profitability','customers'),true))?'direccion_core':($area.':'.$page);
+    $cacheFile=null;
+    $cacheDir=(defined('DOL_DATA_ROOT')&&DOL_DATA_ROOT)?(rtrim(DOL_DATA_ROOT,'/').'/starbuckskpi/portal_cache'):(sys_get_temp_dir().'/sb_portal_cache');
+    try {
+        if(!is_dir($cacheDir))@mkdir($cacheDir,0775,true);
+        if(is_dir($cacheDir)&&is_writable($cacheDir)){
+            $fp=sb_portal_db_fingerprint($db,$entity);
+            $cacheKey=md5('v1|'.$entity.'|'.$today.'|'.$cacheScope.'|'.json_encode($f).'|'.$fp);
+            $cacheFile=$cacheDir.'/pc_'.$cacheKey.'.dat';
+            if(is_file($cacheFile)&&(time()-filemtime($cacheFile))<900){
+                $raw=@file_get_contents($cacheFile);
+                if($raw!==false){
+                    $decoded=@unserialize(function_exists('gzdecode')?@gzdecode($raw):$raw);
+                    if(is_array($decoded)&&isset($decoded['meta'],$decoded['payload']))return $decoded;
+                }
+            }
+        }
+    } catch(Throwable $e) { $cacheFile=null; }
     $range=sb_portal_rows($db,"SELECT MIN(datef) min_date,MAX(datef) max_date FROM {$p}facture WHERE entity=$entity AND fk_statut IN (1,2) AND type=0")[0];
     $min=$range['min_date'] ? substr($range['min_date'],0,10) : $today;$max=$range['max_date'] ? substr($range['max_date'],0,10) : $today;
     $meta=array('today'=>$today,'lastSaleDate'=>$max,'periods'=>sb_portal_periods($min,max($max,$today)),
@@ -448,5 +475,11 @@ function sb_portal_dataset($db,$entity,$area,$page='',$f=array())
         ));
     }
     else throw new InvalidArgumentException('Área inválida.');
-    return array('meta'=>$meta,'payload'=>$payload);
+    $result=array('meta'=>$meta,'payload'=>$payload);
+    if($cacheFile){
+        $blob=serialize($result);
+        if(function_exists('gzencode'))$blob=gzencode($blob,1);
+        @file_put_contents($cacheFile,$blob,LOCK_EX);
+    }
+    return $result;
 }

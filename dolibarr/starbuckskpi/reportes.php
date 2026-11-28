@@ -31,6 +31,11 @@ $filtros=array();
 foreach(array('periodo'=>'/^\d{4}-\d{2}$/D','fecha'=>'/^\d{4}-\d{2}-\d{2}$/D') as $k=>$re){$v=GETPOST($k,'alphanohtml');if(is_string($v)&&preg_match($re,$v))$filtros[$k]=$v;}
 if(GETPOST('comparar','aZ09')==='anio')$filtros['comparar']='anio';
 foreach(array('producto','almacen') as $k){$v=(int)GETPOST($k,'int');if($v>0)$filtros[$k]=$v;}
+// Pre-calcula token/session ID y libera inmediatamente el bloqueo de sesión PHP para evitar bloqueos entre pestañas y XHRs
+$sbAssistantToken=newToken();
+$sbAssistantConvId=hash('sha256',session_id().':'.$user->id.':'.$conf->entity.':'.serialize($user->rights));
+if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
+if(extension_loaded('zlib')&&!ini_get('zlib.output_compression'))ob_start('ob_gzhandler');
 try {
     $data=sb_portal_dataset($db,(int)$conf->entity,$area,$page,$filtros);
 } catch(Throwable $e) {
@@ -48,8 +53,8 @@ $version='2.8.0';
 $asset=function($file)use($root){return $root.'/'.$file.'?v='.substr(hash_file('sha256',__DIR__.'/'.$file),0,12);};
 $data['area']=$area;$data['page']=$page;$data['login']=$user->login;$data['erpHome']=DOL_URL_ROOT.'/index.php';$data['assets']=$root.'/portal/'.$area.'/';
 $data['moduleRoot']=$root;$data['logo']=$asset('img/starbucks-logo.png');
-$data['assistantToken']=newToken();
-$data['assistantConversationId']=hash('sha256',session_id().':'.$user->id.':'.$conf->entity.':'.serialize($user->rights));
+$data['assistantToken']=$sbAssistantToken;
+$data['assistantConversationId']=$sbAssistantConvId;
 $secureOrigin=rtrim(getenv('SB_ASSISTANT_SECURE_ORIGIN')?:($conf->global->SB_ASSISTANT_SECURE_ORIGIN??''),'/');$secureParts=parse_url($secureOrigin);
 if($secureParts&&($secureParts['scheme']??'')==='https'&&!empty($secureParts['host'])&&!array_intersect(['user','pass','path','query','fragment'],array_keys($secureParts)))$data['assistantSecureUrl']=$secureOrigin.$root.'/reportes.php?'.http_build_query(['area'=>$area,'reporte'=>$page,'periodo'=>GETPOST('periodo','alphanohtml')]);
 $h=function($v){return htmlspecialchars((string)$v,ENT_QUOTES,'UTF-8');};
