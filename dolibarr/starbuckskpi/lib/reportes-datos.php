@@ -131,25 +131,48 @@ function sb_rep_tabla($rows)
     return array('cols'=>$cols, 'rows'=>$out);
 }
 
-/** Construye el conjunto completo. Con caché en el directorio de datos del módulo (15 min o al cambiar la base). */
-function sb_rep_dataset($db, $entity = 1, $refrescar = false)
+/** Construye/actualiza el archivo JSON (y .gz) en caché y devuelve su ruta + metadatos sin decodificar 16 MB en cada petición. */
+function sb_rep_dataset_cached($db, $entity = 1, $refrescar = false)
 {
-    $rango = sb_rep_rango($db, $entity);
     $huella = sb_pe_rows($db, "SELECT CONCAT_WS('-',(SELECT MAX(rowid) FROM llx_facture),(SELECT COUNT(*) FROM sbpe_venta),(SELECT COALESCE(MAX(id),0) FROM sbpe_web_pedido),
         (SELECT COALESCE(MAX(rowid),0) FROM llx_demomercadopago_sale),(SELECT COALESCE(SUM(reel),0) FROM llx_product_stock),(SELECT COUNT(*) FROM llx_ticket),
         (SELECT COUNT(*) FROM sbpe_web_registro),(SELECT COALESCE(MAX(tms),0) FROM llx_demomp_local)) h")[0]['h'];
     $dir = (defined('DOL_DATA_ROOT') ? DOL_DATA_ROOT : sys_get_temp_dir()).'/starbuckskpi';
     $file = $dir.'/reportes-datos-'.(int) $entity.'.json';
-    if (!$refrescar && is_readable($file)) {
-        $c = json_decode((string) file_get_contents($file), true);
-        if (is_array($c) && ($c['meta']['huella'] ?? '') === $huella && time() - (int) ($c['meta']['generado_ts'] ?? 0) < 900) return $c;
+    $gzFile = $file.'.gz';
+    $metaFile = $dir.'/reportes-datos-'.(int) $entity.'.meta.json';
+    if (!$refrescar && is_readable($file) && is_readable($metaFile)) {
+        $meta = json_decode((string) file_get_contents($metaFile), true);
+        if (is_array($meta) && ($meta['huella'] ?? '') === $huella && time() - (int) ($meta['generado_ts'] ?? 0) < 3600) {
+            return array('file' => $file, 'gzFile' => is_readable($gzFile) ? $gzFile : null, 'meta' => $meta);
+        }
     }
+    $rango = sb_rep_rango($db, $entity);
     $data = array();
-    foreach (sb_rep_queries($rango['desde'], $rango['hasta'], $entity) as $name => $sql) $data[$name] = sb_rep_tabla(sb_pe_rows($db, $sql));
-    $data['meta'] = array('lote'=>'SBPEDEMO261023', 'desde'=>$rango['desde'], 'hasta'=>$rango['hasta'], 'corte'=>$rango['hasta'].' 23:59:59', 'stock_date'=>$rango['hasta'],
+    foreach (sb_rep_queries($rango['desde'], $rango['hasta'], $entity) as $name => $sql) {
+        $data[$name] = sb_rep_tabla(sb_pe_rows($db, $sql));
+    }
+    $meta = array('lote'=>'SBPEDEMO261023', 'desde'=>$rango['desde'], 'hasta'=>$rango['hasta'], 'corte'=>$rango['hasta'].' 23:59:59', 'stock_date'=>$rango['hasta'],
         'moneda'=>'PEN', 'generado'=>date('c'), 'generado_ts'=>time(), 'huella'=>$huella,
         'aviso'=>'Datos sintéticos académicos; no son operaciones reales de Starbucks Perú.');
-    if (!is_dir($dir)) @mkdir($dir, 0770, true);
-    if (is_dir($dir)) @file_put_contents($file, json_encode($data, JSON_UNESCAPED_UNICODE), LOCK_EX);
-    return $data;
+    $data['meta'] = $meta;
+    $json = json_encode($data, JSON_UNESCAPED_UNICODE);
+    unset($data);
+    if (!is_dir($dir)) @mkdir($dir, 0775, true);
+    if (is_dir($dir)) {
+        @file_put_contents($file, $json, LOCK_EX);
+        if (function_exists('gzencode')) {
+            @file_put_contents($gzFile, gzencode($json, 3), LOCK_EX);
+        }
+        @file_put_contents($metaFile, json_encode($meta, JSON_UNESCAPED_UNICODE), LOCK_EX);
+    }
+    return array('file' => $file, 'gzFile' => is_readable($gzFile) ? $gzFile : null, 'meta' => $meta, 'json' => $json);
+}
+
+/** Construye el conjunto completo. Con caché en el directorio de datos del módulo (1 hora o al cambiar la base). */
+function sb_rep_dataset($db, $entity = 1, $refrescar = false)
+{
+    $info = sb_rep_dataset_cached($db, $entity, $refrescar);
+    $raw = isset($info['json']) ? $info['json'] : (string) file_get_contents($info['file']);
+    return json_decode($raw, true);
 }
