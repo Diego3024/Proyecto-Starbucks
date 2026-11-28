@@ -8,7 +8,9 @@ function sb_ai_generate($config,$system,$question,$json=false){
     if(empty($config['key']))throw new RuntimeException('Falta configurar Gemini en el servidor.');
     $model=$json?($config['plannerModel']??$config['model']??'gemini-3.1-flash-lite'):($config['model']??'gemini-3.1-flash-lite');
     if(!preg_match('/^gemini-[a-z0-9.\-]+$/D',$model))throw new RuntimeException('Modelo no válido.');
-    $body=['system_instruction'=>['parts'=>[['text'=>$system]]],'contents'=>[['role'=>'user','parts'=>[['text'=>$question]]]],'generationConfig'=>['maxOutputTokens'=>$json?1100:2600]];
+    $temp=isset($config['temperature'])?(float)$config['temperature']:($json?0.1:0.25);
+    $topP=isset($config['topP'])?(float)$config['topP']:0.85;
+    $body=['system_instruction'=>['parts'=>[['text'=>$system]]],'contents'=>[['role'=>'user','parts'=>[['text'=>$question]]]],'generationConfig'=>['maxOutputTokens'=>$json?1100:2600,'temperature'=>$temp,'topP'=>$topP]];
     if($json)$body['generationConfig']['responseMimeType']='application/json';
     if(in_array($model,['gemini-3.1-flash-lite','gemini-3.5-flash-lite'],true))$body['generationConfig']['thinkingConfig']=['thinkingLevel'=>'minimal'];
     $deadline=$config['_deadline']??microtime(true)+90;

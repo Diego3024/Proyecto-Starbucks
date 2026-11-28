@@ -17,7 +17,64 @@
  if(!conversationContext)for(const record of [...(saved?.messages||[])].reverse()){conversationContext=contextOf(record.data,record.question);if(conversationContext)break;}
  function save(){if(!restoring&&!leaving)memory?.save({messages:records,history:history.slice(-10),context:conversationContext,open:!panel.hidden,draft:input.value,speak:panel.querySelector('#ai-speak').checked,pending:busy,pendingQuestion});}
  function choices(block,data,question){for(const choice of data.choices||[]){const button=document.createElement('button');button.type='button';button.textContent=choice.label+' · '+choice.ref;button.addEventListener('click',()=>{input.value=question+' Producto exacto: '+choice.ref;panel.querySelector('form').requestSubmit();});block.append(button);}}
- function message(role,text,data=null,question=''){const block=document.createElement('div');block.className='ai-message ai-'+role;const label=document.createElement('strong');label.textContent=role==='user'?'Tú':'Asistente';const content=document.createElement('p');content.textContent=text;block.append(label,content);messages.append(block);records.push({role,text,data,question});if(data){facts(block,data);choices(block,data,question);}messages.scrollTop=messages.scrollHeight;save();return block;}
+ function scenarioCard(block,text,question){
+  const q=(question||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const isSim=/simul|escenari|contingenc|nino|desastre|huayco|sismo|paro|bloqueo|corte|crisis|grafico|reporte|dashboard/.test(q);
+  if(!isSim)return;
+  const s=window.SB_ACTIVE_SCENARIO||{nombre:'Simulación de contingencia (Base sept. 2026)',zonas:'Lima y provincias',supuestos:{pedidos:-20,ticket:-5,costo:15,delivery:12},ventaBase:182151,ventaEsc:138435,contribBase:97451,contribEsc:58100,margenBase:53.5,margenEsc:42.0,acciones:[]};
+  const wrap=document.createElement('div');
+  wrap.style.cssText='margin-top:10px;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#f8fafc;';
+  const title=document.createElement('div');
+  title.style.cssText='font-weight:700;font-size:12.5px;color:#006241;margin-bottom:8px;';
+  title.textContent='Mini-dashboard de simulación: '+s.nombre;
+  const kpis=document.createElement('div');
+  kpis.style.cssText='display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;font-size:11.5px;';
+  const fmtM=v=>'S/ '+Math.round(v).toLocaleString('es-PE');
+  [['Venta 30d',fmtM(s.ventaEsc)],['Contribución',fmtM(s.contribEsc)],['Margen',s.margenEsc+' %']].forEach(([k,v])=>{
+    const c=document.createElement('div');c.style.cssText='background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:6px;text-align:center;';
+    c.innerHTML='<div style="color:#64748b;font-size:10.5px">'+k+'</div><div style="font-weight:700;color:#0f172a">'+v+'</div>';
+    kpis.append(c);
+  });
+  const chBox=document.createElement('div');chBox.style.cssText='height:150px;position:relative;margin-bottom:10px;background:#fff;border-radius:6px;padding:6px;border:1px solid #e2e8f0;';
+  const cv=document.createElement('canvas');chBox.append(cv);
+  const btn=document.createElement('button');btn.type='button';
+  btn.textContent='Descargar reporte ejecutivo PDF';
+  btn.style.cssText='width:100%;background:#006241;color:#fff;border:none;padding:8px 12px;border-radius:6px;font-weight:600;font-size:12px;cursor:pointer;';
+  btn.addEventListener('click',()=>{
+    if(!window.jspdf?.jsPDF){alert('jsPDF no está disponible.');return;}
+    const doc=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+    doc.setFontSize(15);doc.setTextColor(0,98,65);
+    doc.text('Starbucks Perú · Reporte Ejecutivo de Contingencia',14,18);
+    doc.setFontSize(10);doc.setTextColor(71,85,105);
+    doc.text('Escenario: '+s.nombre+' | Zonas: '+s.zonas,14,25);
+    doc.text('Generado por Asesor de dirección · '+new Date().toLocaleString('es-PE'),14,31);
+    if(doc.autoTable){
+      doc.autoTable({startY:36,head:[['Indicador (30 días)','Base sept. 2026','Escenario simulado']],body:[['Venta neta',fmtM(s.ventaBase),fmtM(s.ventaEsc)],['Contribución neta',fmtM(s.contribBase),fmtM(s.contribEsc)],['Margen de contribución',s.margenBase+' %',s.margenEsc+' %']],headStyles:{fillColor:[0,98,65]}});
+      let y=doc.lastAutoTable.finalY+8;
+      if(s.acciones?.length){
+        doc.autoTable({startY:y,head:[['Área','Horizonte','Acción recomendada','KPI medible']],body:s.acciones.map(a=>[a.area,a.plazo,a.accion,a.kpi]),headStyles:{fillColor:[15,23,42]},styles:{fontSize:8}});
+        y=doc.lastAutoTable.finalY+8;
+      }
+      doc.setFontSize(11);doc.setTextColor(0,98,65);doc.text('Recomendación del Asesor IA:',14,y);
+      doc.setFontSize(9);doc.setTextColor(30,41,59);
+      const lines=doc.splitTextToSize(text.replace(/\s+/g,' ').slice(0,2200),180);
+      doc.text(lines,14,y+6);
+    }
+    doc.save('Reporte_Contingencia_'+(s.id||'simulacion')+'.pdf');
+  });
+  wrap.append(title,kpis,chBox,btn);
+  block.append(wrap);
+  if(typeof Chart!=='undefined'){
+    try{
+      new Chart(cv.getContext('2d'),{
+        type:'bar',
+        data:{labels:['Venta neta','Contribución'],datasets:[{label:'Base (S/)',data:[s.ventaBase,s.contribBase],backgroundColor:'#94a3b8',borderRadius:4},{label:'Escenario (S/)',data:[s.ventaEsc,s.contribEsc],backgroundColor:s.contribEsc<s.contribBase?'#d97706':'#006241',borderRadius:4}]},
+        options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{beginAtZero:true,ticks:{font:{size:9}}}}}
+      });
+    }catch(e){}
+  }
+ }
+ function message(role,text,data=null,question=''){const block=document.createElement('div');block.className='ai-message ai-'+role;const label=document.createElement('strong');label.textContent=role==='user'?'Tú':'Asistente';const content=document.createElement('p');content.textContent=text;block.append(label,content);messages.append(block);records.push({role,text,data,question});if(data){if(role==='assistant')scenarioCard(block,text,question);facts(block,data);choices(block,data,question);}messages.scrollTop=messages.scrollHeight;save();return block;}
  let live=null;
  function stop(){autoSubmitSpeech=false;if(recognition)recognition.stop();if(window.speechSynthesis)window.speechSynthesis.cancel();if(live?.isActive())live.stop();}
  function toggle(open,focus=true){panel.hidden=!open;launcher.hidden=open;launcher.setAttribute('aria-expanded',String(open));if(focus){if(open)input.focus();else{stop();launcher.focus();}}save();}

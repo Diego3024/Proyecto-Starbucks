@@ -30,7 +30,7 @@ try{
  $plan=sb_ai_advisor_plan($question,$period,$today,$proposal,$previousContext);
  if(($proposal['supported']??true)===false&&$plan['intent']==='analysis')sb_ai_reply(['answer'=>'Puedo ayudarte a interpretar el negocio y pensar decisiones de ventas, gestión, marketing y operaciones. Para afirmar cifras específicas necesito una fuente disponible; dime qué decisión o situación quieres trabajar.','sources'=>[],'context'=>$previousContext]);
  if($plan['intent']==='conversation'){
-  $answer=sb_ai_generate($cfg,sb_ai_advisor_system('conversation'),json_encode(['question'=>$question,'history'=>$safeHistory,'today'=>$today,'previousContext'=>$previousContext,'EVIDENCIA'=>null],JSON_UNESCAPED_UNICODE));
+  $answer=sb_ai_generate($cfg,sb_ai_advisor_system('conversation',$question),json_encode(['question'=>$question,'history'=>$safeHistory,'today'=>$today,'previousContext'=>$previousContext,'EVIDENCIA'=>null],JSON_UNESCAPED_UNICODE));
   sb_ai_reply(['answer'=>$answer,'mode'=>'conversation','context'=>$previousContext,'sources'=>[]]);
  }
  if(preg_match('/(?:productos|referencias).*(?:menos|mas) vend|(?:menos|mas) vend.*(?:productos|referencias)/u',sb_ai_text($question)))$plan['product']='';
@@ -45,7 +45,7 @@ try{
  $links=['sales'=>'area=direccion&reporte=products','stock'=>'area=operaciones&reporte=stock','orders'=>'area=operaciones&reporte=orders','purchases'=>'area=operaciones&reporte=orders','payments'=>'area=ti&reporte=consistency','tickets'=>'area=ti&reporte=tickets'];$sources=[];
  foreach($names as$id=>$name)if(($id==='sales'&&$permissions['sales'])||(($evidence['crossSources'][$id]['status']??'')==='available'))$sources[]=['label'=>$name,'url'=>'reportes.php?'.$links[$id].'&periodo='.substr($plan['from'],0,7)];
  $evidence['sourcesConsulted']=array_column($sources,'label');
- $system=sb_ai_advisor_system($plan['intent']);
+ $system=sb_ai_advisor_system($plan['intent'],$question);
  if($plan['intent']==='advice'&&sb_ai_repeated_question($question,$safeHistory))$system.=' Esta pregunta repite la anterior y el usuario ya recibió recomendaciones. Profundiza en UNA de las opciones anteriores con un ejemplo adaptado al negocio y pasos concretos para ejecutarla y evaluarla. No rehagas la lista anterior ni te limites a parafrasearla. Si falta una preferencia, ofrece un escenario explícito por validar y ayuda de inmediato.';
  $answer=$generalRank&&$plan['intent']==='analysis'&&$permissions['sales']?sb_ai_rank_answer($evidence):sb_ai_generate($cfg,$system,json_encode(['question'=>$question,'history'=>$safeHistory,'analysisContext'=>['intent'=>$plan['intent'],'inheritedContext'=>$plan['inheritedContext'],'planningHorizon'=>$plan['planningHorizon']],'EVIDENCIA'=>sb_ai_model_evidence($evidence)],JSON_UNESCAPED_UNICODE));
  $response=['answer'=>$answer,'mode'=>$plan['intent'],'context'=>sb_ai_response_context($plan,$evidence,$today),'evidence'=>$evidence,'sources'=>$sources];
