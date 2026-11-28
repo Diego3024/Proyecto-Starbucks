@@ -1,21 +1,384 @@
-.portal-area-switch{padding:0 8px 20px;color:#c6d8ce}
-.portal-area-switch label{display:flex;flex-direction:column;gap:7px;font-size:10px;font-weight:600;letter-spacing:.3px}
-.portal-area-switch select{background:#ffffff10;color:#fff;border:1px solid #ffffff35;border-radius:8px;padding:10px 9px;width:100%;font-size:12px}
-.portal-area-switch option{background:#063d2d;color:#fff}
-.portal-back{display:flex;align-items:center;justify-content:center;flex-shrink:0;margin:14px 9px 0;padding:11px 12px;border:1px solid #e8b4af;border-radius:8px;background:#f7dfdc;color:#963f3f;font-size:12px;font-weight:600;text-decoration:none;white-space:nowrap;transition:background .18s,color .18s}
-.portal-back:hover{background:#f1cbc7;color:#7b2828}
-.portal-back:focus-visible{outline:2px solid #f1b5ae;outline-offset:3px}
-.brand .portal-brand-logo{width:44px;height:44px;object-fit:contain;flex:0 0 44px}
-.product-photo{display:block;width:44px;height:44px;object-fit:contain;border-radius:8px;background:#fff;flex:0 0 44px}
-.product-cell .product-icon{width:44px;height:44px;flex:0 0 44px;padding:0;overflow:hidden;background:#fff}
-.big-product .product-icon,.big-product .product-photo{width:88px;height:88px;flex-basis:88px}
-.portal-product-cell{display:flex;align-items:center;gap:10px;min-width:150px}
-.portal-feature-image{margin:16px auto;text-align:center}
-.portal-feature-photo{display:block;width:180px;height:180px;object-fit:contain;margin:auto;border-radius:12px;background:#fff}
-.portal-record-photo{text-align:center;margin-bottom:18px}
-.portal-detail-photo{width:200px;height:180px;object-fit:contain;border-radius:12px;background:#fff}
-.sidebar{overflow-y:auto}.brand{padding-bottom:23px}.sidebar-note{margin-top:24px}
-.portal-data-note{font-size:11px;line-height:1.7;color:#687b6e;border-left:3px solid #8fc9a5;padding:9px 13px;margin:-8px 0 24px;background:#edf4ee;border-radius:0 7px 7px 0}
-@media(max-width:1100px){.breadcrumbs{display:none}.topbar{padding-left:24px;padding-right:24px}}
-@media(max-width:700px){.topbar-date,.top-profile{display:none}.portal-data-note{font-size:10px}.sidebar-note{display:none}}
-@media print{.portal-area-switch,.portal-back{display:none}.portal-data-note{font-size:9px}}
+/* ==========================================================================
+   Starbucks Perú BI · Editorial Design System (Anti-AI-Slop)
+   Inspirado en: heydamir/unslop + pbakaus/impeccable + awesome-design-md
+   Paleta: Warm Porcelain (#F7F6F2) + Espresso Pine (#14211B) + Reserve Brass (#C8A25A)
+   ========================================================================== */
+
+:root {
+  --green: #0B5D42;
+  --forest: #14211B;
+  --dark: #0F1A15;
+  --mint: #EFF4F1;
+  --sage: #7BA892;
+  --gold: #C8A25A;
+  --ink: #161C19;
+  --muted: #616B66;
+  --line: #E4E1DA;
+  --paper: #F7F6F2;
+  --white: #FFFFFF;
+  --red: #B4433B;
+  --amber: #9E6E21;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(20, 33, 27, 0.04), 0 1px 1px rgba(20, 33, 27, 0.02);
+  font-family: "IBM Plex Sans", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Números tabulares alineados en todo el BI financiero */
+.kpi-value,
+.kpi-trend,
+.kpi-caption,
+table td,
+table th,
+.stat-value,
+.metric-value {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Sidebar sobria tipo Espresso Pine ---- */
+.sidebar {
+  background: #14211B !important;
+  border-right: 1px solid #22352C;
+  overflow-y: auto;
+}
+
+.brand {
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 14px;
+}
+
+.brand .portal-brand-logo {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  flex: 0 0 38px;
+}
+
+.portal-area-switch {
+  padding: 0 8px 16px;
+  color: #A8B8B0;
+}
+
+.portal-area-switch label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8FA399;
+}
+
+.portal-area-switch select {
+  background: rgba(255, 255, 255, 0.06);
+  color: #F4F5F3;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  padding: 8px 10px;
+  width: 100%;
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.portal-area-switch select:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(200, 162, 90, 0.55);
+}
+
+.portal-area-switch option {
+  background: #14211B;
+  color: #F4F5F3;
+}
+
+.sidebar .nav-item,
+.sidebar nav a {
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: #C4D0CA !important;
+  border-left: 2px solid transparent;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.sidebar .nav-item:hover,
+.sidebar nav a:hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+  color: #FFFFFF !important;
+}
+
+.sidebar .nav-item.active,
+.sidebar nav a.active {
+  background: rgba(255, 255, 255, 0.09) !important;
+  color: #FFFFFF !important;
+  border-left: 2px solid #C8A25A !important;
+  font-weight: 600 !important;
+}
+
+.sidebar-note {
+  margin-top: 20px;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-radius: 8px !important;
+}
+
+.sidebar-profile .profile-dot {
+  display: none !important;
+}
+
+/* Botón discreto de retorno a Dolibarr (sin pastel rosado) */
+.portal-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin: 12px 9px 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: transparent;
+  color: #D2DCD6;
+  font-size: 12px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.portal-back:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #FFFFFF;
+}
+
+/* ---- Topbar y encabezados editoriales ---- */
+.topbar {
+  background: #FFFFFF !important;
+  border-bottom: 1px solid var(--line) !important;
+  box-shadow: none !important;
+}
+
+.page-header h1,
+.page-title,
+h1 {
+  letter-spacing: -0.025em !important;
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+}
+
+.page-subtitle {
+  color: var(--muted) !important;
+  font-size: 13.5px !important;
+}
+
+/* ---- Tarjetas arquitectónicas limpias ---- */
+.card,
+.kpi {
+  background: #FFFFFF !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 10px !important;
+  box-shadow: var(--shadow) !important;
+}
+
+.kpi.featured {
+  border-top: 2px solid #0B5D42 !important;
+  background: #FFFFFF !important;
+}
+
+.kpi-label {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: var(--muted) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.kpi-value {
+  font-size: 26px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.03em !important;
+  color: var(--ink) !important;
+}
+
+.kpi-icon {
+  background: #F5F4EF !important;
+  color: #36453E !important;
+  border: 1px solid #E8E5DE !important;
+  border-radius: 6px !important;
+}
+
+.kpi-trend {
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  border-radius: 5px !important;
+  padding: 2px 7px !important;
+}
+
+/* ---- Botones, filtros y badges sobrios ---- */
+.btn,
+.filter-select,
+.search-input,
+select,
+input[type="text"],
+input[type="search"],
+input[type="date"] {
+  border-radius: 6px !important;
+  border-color: #DAD6CE !important;
+  font-size: 12.5px !important;
+}
+
+.btn {
+  min-height: 36px !important;
+  font-weight: 600 !important;
+  color: var(--ink);
+}
+
+.btn-primary {
+  background: #0B5D42 !important;
+  border-color: #0B5D42 !important;
+  color: #FFFFFF !important;
+}
+
+.btn-primary:hover {
+  background: #084833 !important;
+  border-color: #084833 !important;
+}
+
+.badge {
+  border-radius: 4px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 3px 8px !important;
+  letter-spacing: 0.01em !important;
+}
+
+.badge-demo {
+  background: #F5F1E6 !important;
+  color: #7D5E26 !important;
+  border: 1px solid #E5D9BC !important;
+}
+
+/* ---- Nota metodológica sobria (sin verde chillón) ---- */
+.portal-data-note {
+  font-size: 12px;
+  line-height: 1.55;
+  color: #54605A;
+  border-left: 2px solid #C8A25A;
+  padding: 10px 14px;
+  margin: -4px 0 20px;
+  background: #F2F0EA;
+  border-radius: 0 6px 6px 0;
+}
+
+/* ---- Tablas limpias estilo Stripe / Linear ---- */
+table {
+  border-collapse: collapse;
+}
+
+table thead th {
+  background: #F7F6F2 !important;
+  color: #4E5853 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--line) !important;
+}
+
+table tbody td {
+  border-bottom: 1px solid #EFECE6 !important;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+table tbody tr:hover td {
+  background: #FAF9F6 !important;
+}
+
+/* ---- Imágenes de producto ---- */
+.product-photo {
+  display: block;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #FFFFFF;
+  border: 1px solid #ECEAE3;
+  flex: 0 0 42px;
+}
+
+.product-cell .product-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  padding: 0;
+  overflow: hidden;
+  background: #FFFFFF;
+}
+
+.big-product .product-icon,
+.big-product .product-photo {
+  width: 84px;
+  height: 84px;
+  flex-basis: 84px;
+}
+
+.portal-product-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 150px;
+}
+
+.portal-feature-image {
+  margin: 16px auto;
+  text-align: center;
+}
+
+.portal-feature-photo {
+  display: block;
+  width: 180px;
+  height: 180px;
+  object-fit: contain;
+  margin: auto;
+  border-radius: 10px;
+  background: #FFFFFF;
+}
+
+.portal-record-photo {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.portal-detail-photo {
+  width: 200px;
+  height: 180px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: #FFFFFF;
+}
+
+@media (max-width: 1100px) {
+  .breadcrumbs { display: none; }
+  .topbar { padding-left: 24px; padding-right: 24px; }
+}
+
+@media (max-width: 700px) {
+  .topbar-date, .top-profile { display: none; }
+  .portal-data-note { font-size: 11px; }
+  .sidebar-note { display: none; }
+}
+
+@media print {
+  .portal-area-switch, .portal-back { display: none; }
+  .portal-data-note { font-size: 9px; }
+}

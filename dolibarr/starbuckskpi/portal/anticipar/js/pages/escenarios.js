@@ -419,47 +419,60 @@
     var sedeOptions = '<option value="all">Todas las sedes activas</option>' +
       sedes.map(function (s) { return '<option value="' + s.id + '">' + s.label + '</option>'; }).join('');
 
+    var categories = ['Todos'];
+    SCENARIOS.forEach(function (sc) {
+      if (categories.indexOf(sc.cat) === -1) categories.push(sc.cat);
+    });
+    var activeCat = 'Todos';
+
+    var catTabsHtml = categories.map(function (c) {
+      return '<button type="button" class="sb-cat-tab" data-cat="' + c + '" style="padding:5px 10px;border-radius:5px;border:1px solid #DAD6CE;background:' + (c === 'Todos' ? '#14211B' : '#FFFFFF') + ';color:' + (c === 'Todos' ? '#F7F6F2' : '#4E5853') + ';font-size:11.5px;font-weight:600;cursor:pointer;">' + c + '</button>';
+    }).join('');
+
     var buttonsHtml = SCENARIOS.map(function (sc) {
-      return '<button type="button" class="sb-sc-btn" data-sc="' + sc.id + '" style="padding:7px 11px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:12px;font-weight:600;cursor:pointer;text-align:left;">' +
-        '<span style="font-size:10px;opacity:.7;display:block;">' + sc.cat + '</span>' + sc.label + '</button>';
+      return '<button type="button" class="sb-sc-btn" data-sc="' + sc.id + '" data-cat="' + sc.cat + '" style="padding:8px 11px;border-radius:6px;border:1px solid #E4E1DA;background:#FFFFFF;color:#161C19;font-size:12px;font-weight:600;cursor:pointer;text-align:left;transition:border-color .14s,background .14s;">' +
+        '<span style="font-size:10px;color:#6B7570;text-transform:uppercase;letter-spacing:.04em;display:block;margin-bottom:2px;">' + sc.cat + '</span>' + sc.label + '</button>';
     }).join('');
 
     var bodyHtml = '' +
-      '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px;">' +
-        '<div><h2 style="margin:0;color:#00533A;font-size:20px;">Simulador integral de contingencias y escenarios (' + SCENARIOS.length + ' casos)</h2>' +
-        '<p id="sb-base-note" style="margin:4px 0 0;font-size:12.5px;color:#475569;"></p></div>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid #E4E1DA;">' +
+        '<div><h2 style="margin:0;color:#161C19;font-size:20px;font-weight:700;letter-spacing:-0.025em;">Simulador de contingencias y escenarios (' + SCENARIOS.length + ' casos)</h2>' +
+        '<p id="sb-base-note" style="margin:4px 0 0;font-size:12.5px;color:#616B66;"></p></div>' +
         '<div style="display:flex;gap:8px;align-items:center;">' +
-          '<label style="font-size:12.5px;font-weight:600;color:#334155;">Sede / Almacén:</label>' +
-          '<select id="sb-sede-select" style="padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;background:#fff;">' + sedeOptions + '</select>' +
+          '<label style="font-size:12px;font-weight:600;color:#4E5853;">Sede / Almacén:</label>' +
+          '<select id="sb-sede-select" style="padding:7px 10px;border:1px solid #DAD6CE;border-radius:6px;font-size:12.5px;background:#FFFFFF;color:#161C19;">' + sedeOptions + '</select>' +
         '</div>' +
       '</div>' +
 
-      '<div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:16px;">' +
-        '<div style="font-size:12.5px;font-weight:700;color:#00533A;margin-bottom:8px;">Selecciona un escenario preconfigurado (negativo, crisis o alta demanda) o ajusta los controles:</div>' +
+      '<div style="background:#FFFFFF;border:1px solid #E4E1DA;border-radius:10px;padding:16px;margin-bottom:16px;box-shadow:0 1px 2px rgba(20,33,27,0.03);">' +
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
+          '<div style="font-size:12px;font-weight:700;color:#161C19;letter-spacing:-0.01em;">Escenarios preconfigurados</div>' +
+          '<div id="sb-cat-tabs" style="display:flex;flex-wrap:wrap;gap:5px;">' + catTabsHtml + '</div>' +
+        '</div>' +
         '<div id="sb-sc-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:7px;">' + buttonsHtml + '</div>' +
-        '<div id="sb-sc-summary" style="margin-top:10px;font-size:12.5px;color:#334155;background:#ecfdf5;border-left:4px solid #00533A;padding:8px 10px;border-radius:6px;"></div>' +
+        '<div id="sb-sc-summary" style="margin-top:12px;font-size:12.5px;color:#3E4843;background:#F7F6F2;border-left:2px solid #C8A25A;padding:9px 12px;border-radius:0 6px 6px 0;"></div>' +
       '</div>' +
 
-      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:16px;">' +
-        '<div><label style="font-size:12px;font-weight:700;color:#334155;">Volumen de ventas: <strong id="lbl-vol">0%</strong></label><input id="sl-vol" type="range" min="-100" max="60" step="1" value="0" style="width:100%;"></div>' +
-        '<div><label style="font-size:12px;font-weight:700;color:#334155;">Ticket promedio: <strong id="lbl-ticket">0%</strong></label><input id="sl-ticket" type="range" min="-40" max="40" step="1" value="0" style="width:100%;"></div>' +
-        '<div><label style="font-size:12px;font-weight:700;color:#334155;">Costo de insumos: <strong id="lbl-cost">0%</strong></label><input id="sl-cost" type="range" min="-25" max="50" step="1" value="0" style="width:100%;"></div>' +
-        '<div><label style="font-size:12px;font-weight:700;color:#334155;">Costo / comisión delivery: <strong id="lbl-deliv">0%</strong></label><input id="sl-deliv" type="range" min="-50" max="50" step="1" value="0" style="width:100%;"></div>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;background:#FFFFFF;border:1px solid #E4E1DA;border-radius:10px;padding:16px;margin-bottom:16px;">' +
+        '<div><label style="font-size:12px;font-weight:600;color:#4E5853;display:flex;justify-content:space-between;"><span>Volumen de ventas</span><strong id="lbl-vol" style="color:#161C19;font-variant-numeric:tabular-nums;">0%</strong></label><input id="sl-vol" type="range" min="-100" max="60" step="1" value="0" style="width:100%;accent-color:#0B5D42;margin-top:6px;"></div>' +
+        '<div><label style="font-size:12px;font-weight:600;color:#4E5853;display:flex;justify-content:space-between;"><span>Ticket promedio</span><strong id="lbl-ticket" style="color:#161C19;font-variant-numeric:tabular-nums;">0%</strong></label><input id="sl-ticket" type="range" min="-40" max="40" step="1" value="0" style="width:100%;accent-color:#0B5D42;margin-top:6px;"></div>' +
+        '<div><label style="font-size:12px;font-weight:600;color:#4E5853;display:flex;justify-content:space-between;"><span>Costo de insumos</span><strong id="lbl-cost" style="color:#161C19;font-variant-numeric:tabular-nums;">0%</strong></label><input id="sl-cost" type="range" min="-25" max="50" step="1" value="0" style="width:100%;accent-color:#0B5D42;margin-top:6px;"></div>' +
+        '<div><label style="font-size:12px;font-weight:600;color:#4E5853;display:flex;justify-content:space-between;"><span>Costo / comisión delivery</span><strong id="lbl-deliv" style="color:#161C19;font-variant-numeric:tabular-nums;">0%</strong></label><input id="sl-deliv" type="range" min="-50" max="50" step="1" value="0" style="width:100%;accent-color:#0B5D42;margin-top:6px;"></div>' +
       '</div>' +
 
       '<div id="sb-kpi-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:16px;"></div>' +
 
-      '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:16px;">' +
-        '<div id="sb-chart-title" style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:8px;"></div>' +
+      '<div style="background:#FFFFFF;border:1px solid #E4E1DA;border-radius:10px;padding:16px;margin-bottom:16px;">' +
+        '<div id="sb-chart-title" style="font-size:13.5px;font-weight:700;color:#161C19;letter-spacing:-0.015em;margin-bottom:10px;"></div>' +
         '<div style="height:230px;position:relative;"><canvas id="sb-sim-chart"></canvas></div>' +
       '</div>' +
 
-      '<div style="background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:14px;margin-bottom:16px;">' +
-        '<div id="sb-plan-title" style="font-size:13.5px;font-weight:700;color:#0f172a;margin-bottom:8px;"></div>' +
-        '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr style="background:#00533A;color:#fff;"><th style="padding:8px;text-align:left;">Área</th><th style="padding:8px;text-align:left;">Horizonte</th><th style="padding:8px;text-align:left;">Acción recomendada</th><th style="padding:8px;text-align:left;">KPI medible</th></tr></thead><tbody id="sb-plan-body"></tbody></table></div>' +
-        '<div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">' +
-          '<button id="sb-ask-ai-btn" type="button" style="background:#00533A;color:#fff;border:none;border-radius:8px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;">Consultar al Asesor IA (con gráfico y reporte PDF)</button>' +
-          '<span style="font-size:12px;color:#475569;">Envía al chatbot exactamente la sede, periodo, supuestos y cifras mostradas arriba.</span>' +
+      '<div style="background:#FFFFFF;border:1px solid #E4E1DA;border-radius:10px;padding:16px;margin-bottom:16px;">' +
+        '<div id="sb-plan-title" style="font-size:13.5px;font-weight:700;color:#161C19;letter-spacing:-0.015em;margin-bottom:10px;"></div>' +
+        '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12.5px;"><thead><tr><th style="padding:9px 10px;text-align:left;">Área</th><th style="padding:9px 10px;text-align:left;">Horizonte</th><th style="padding:9px 10px;text-align:left;">Acción recomendada</th><th style="padding:9px 10px;text-align:left;">KPI medible</th></tr></thead><tbody id="sb-plan-body"></tbody></table></div>' +
+        '<div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:12px;border-top:1px solid #EFECE6;">' +
+          '<button id="sb-ask-ai-btn" type="button" style="background:#14211B;color:#F7F6F2;border:1px solid #C8A25A;border-radius:6px;padding:9px 16px;font-size:12.5px;font-weight:600;cursor:pointer;">Consultar al Asesor de dirección (gráfico y PDF)</button>' +
+          '<span style="font-size:12px;color:#616B66;">Envía exactamente la sede, periodo, supuestos y cifras mostradas arriba.</span>' +
         '</div>' +
       '</div>';
 
@@ -585,6 +598,22 @@
         actions: activePreset.actions
       };
     }
+
+    document.querySelectorAll('.sb-cat-tab').forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        activeCat = tab.getAttribute('data-cat') || 'Todos';
+        document.querySelectorAll('.sb-cat-tab').forEach(function (t) {
+          var on = t.getAttribute('data-cat') === activeCat;
+          t.style.background = on ? '#14211B' : '#FFFFFF';
+          t.style.color = on ? '#F7F6F2' : '#4E5853';
+          t.style.borderColor = on ? '#14211B' : '#DAD6CE';
+        });
+        document.querySelectorAll('.sb-sc-btn').forEach(function (b) {
+          var show = activeCat === 'Todos' || b.getAttribute('data-cat') === activeCat;
+          b.style.display = show ? '' : 'none';
+        });
+      });
+    });
 
     document.querySelectorAll('.sb-sc-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
